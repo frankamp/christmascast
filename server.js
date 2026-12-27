@@ -15,12 +15,12 @@ const joinUrl = `http://${ip}:${PORT}/`, build = String(Date.now()), at = p => n
 // The scoreboard lives in data/scores.json. Delete that file to start again.
 const dir = process.env.DATA_DIR ? new URL(`file://${process.env.DATA_DIR}/`) : at('./data/'), scores = new URL('scores.json', dir);
 let saved = {}; try { saved = JSON.parse(fs.readFileSync(scores, 'utf8')); } catch (e) { if (e.code !== 'ENOENT') { console.error('Could not read data/scores.json, so not starting:', e.message); process.exit(1); } }
-const store = saved.players || {}, ratings = saved.ratings || {};
-const save = () => { fs.mkdirSync(dir, { recursive: true }); const tmp = new URL('scores.tmp', dir); fs.writeFileSync(tmp, JSON.stringify({ players: store, ratings }, null, 1)); fs.renameSync(tmp, scores); };
+const store = saved.players || {}, ratings = saved.ratings || {}, records = saved.records || {};
+const save = () => { fs.mkdirSync(dir, { recursive: true }); const tmp = new URL('scores.tmp', dir); fs.writeFileSync(tmp, JSON.stringify({ players: store, ratings, records }, null, 1)); fs.renameSync(tmp, scores); };
 
 const tvs = new Set(); let stats = null;
 const toTv = s => { for (const w of tvs) if (w.readyState === 1 && (w.bufferedAmount < 65536 || !s.startsWith('{"k":"s"'))) w.send(s); };
-const room = new Room({ store, ratings, save, tv: toTv });
+const room = new Room({ store, ratings, records, save, tv: toTv });
 
 const PAGES = { '/': ['public/phone.html', 'text/html'], '/tv': ['public/tv.html', 'text/html'], '/sprites.js': ['public/sprites.js', 'text/javascript'], '/candidates.js': ['candidates/sprites.js', 'text/javascript'], '/lab': ['lab/render/index.html', 'text/html'] };
 const server = http.createServer(async (req, res) => {

@@ -1,0 +1,66 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Render lab</title><style>html,body{margin:0;background:#000;overflow:hidden;color:#fff;font:bold 24px sans-serif}canvas{position:absolute;left:0;top:60px;width:1280px;height:660px}#h{height:60px;line-height:60px;padding:0 20px}</style></head><body><div id="h">Render lab</div><canvas id="c" width="640" height="330"></canvas>
+<script src="/sprites.js"></script><script src="/candidates.js"></script><script>
+// Isolates one rendering trick at a time on a real Chromecast. DEV=1 npm start, then /dev/go?url=lab and /dev/lab?test=points&n=2000
+var gl=document.getElementById('c').getContext('webgl',{alpha:false,antialias:false,depth:false}),err='',build,ws,T=null,name='',N=0,frames=[],js=[],prev=0;window.onerror=function(m,s,l){err=m+' @'+l;};
+function mk(w,h){var c=document.createElement('canvas');c.width=w;c.height=h;return c;}
+function tex(src,o){o=o||{};var t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,!o.raw);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src);
+ var w=o.repeat?gl.REPEAT:gl.CLAMP_TO_EDGE,f=o.near?gl.NEAREST:gl.LINEAR;gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,w);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,w);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,f);if(o.mip)gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,o.mip?gl.LINEAR_MIPMAP_NEAREST:f);return t;}
+function prog(vs,fs,attrs){var P=gl.createProgram();[[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,'precision mediump float;'+fs]].forEach(function(q){var s=gl.createShader(q[0]);gl.shaderSource(s,q[1]);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))err=gl.getShaderInfoLog(s);gl.attachShader(P,s);});
+ attrs.forEach(function(a,i){gl.bindAttribLocation(P,i,a[0]);});gl.linkProgram(P);if(!gl.getProgramParameter(P,gl.LINK_STATUS))err=gl.getProgramInfoLog(P);var stride=attrs.reduce(function(s,a){return s+a[1];},0)*4,U={};
+ return{p:P,stride:stride,u:function(n){return n in U?U[n]:U[n]=gl.getUniformLocation(P,n);},use:function(buf){gl.useProgram(P);gl.bindBuffer(gl.ARRAY_BUFFER,buf);var o=0;for(var i=0;i<4;i++)gl.disableVertexAttribArray(i);attrs.forEach(function(a,i){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,a[1],gl.FLOAT,false,stride,o);o+=a[1]*4;});}};}
+function buf(d,u){var b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,d,u||gl.STATIC_DRAW);return b;}
+var POS='gl_Position=vec4(a.x/640.-1.,1.-a.y/330.,0.,1.);',CX=[0,1,0,0,1,1],CY=[0,0,1,1,0,1];
+var S=prog('attribute vec4 a;attribute float o;varying vec2 u;varying float k;void main(){u=a.zw;k=o;'+POS+'}','varying vec2 u;varying float k;uniform sampler2D t;void main(){gl_FragColor=texture2D(t,u)*k;}',[['a',4],['o',1]]);
+var V=new Float32Array(4000*30),vn=0,SB=buf(V,gl.DYNAMIC_DRAW);
+function quad(x,y,w,h,u,v,uw,vh,al){for(var i=0;i<6;i++){var o=vn++*5;V[o]=x+CX[i]*w;V[o+1]=y+CY[i]*h;V[o+2]=u+CX[i]*uw;V[o+3]=v+CY[i]*vh;V[o+4]=al;}}
+function flush(t,blend){if(!vn)return;S.use(SB);blend?gl.enable(gl.BLEND):gl.disable(gl.BLEND);gl.bindTexture(gl.TEXTURE_2D,t);gl.bufferSubData(gl.ARRAY_BUFFER,0,V.subarray(0,vn*5));gl.drawArrays(gl.TRIANGLES,0,vn);vn=0;}
+gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.viewport(0,0,640,330);
+// art: a winter backdrop, a sprite atlas and a tile sheet
+var bgc=mk(1280,660),g=bgc.getContext('2d');box(g,'#16264a',0,0,1280,300);for(var i=0;i<60;i++)dot(g,'#fff',i*397%1280,i*211%280,2);for(i=0;i<9;i++)poly(g,'#324f7d',[i*160-60,300,i*160+60,150+i%3*30,i*160+180,300]);box(g,'#28456b',0,300,1280,100);for(i=0;i<16;i++)poly(g,'#1c5a38',[i*80,400,i*80+35,320,i*80+70,400]);box(g,'#a9c6db',0,400,1280,260);for(i=0;i<20;i++)box(g,'#c4dae9',i*64,440+i*53%200,40,6);
+var BG=tex(bgc),ac=mk(1024,1024),A=ac.getContext('2d'),names=Object.keys(PAINT),cells=0;names.forEach(function(n){for(var s=0;s<(PAINT[n].per||1);s++)for(var f=0;f<PAINT[n].frames&&cells<256;f++,cells++){A.save();A.translate(cells%16*64,Math.floor(cells/16)*64);A.beginPath();A.rect(0,0,64,64);A.clip();PAINT[n](A,COL[s%12],s,f);A.restore();}});var AT=tex(ac);
+function back(){quad(0,0,1280,660,0,0,1,1,1);flush(BG,false);}
+function crowd(n,t){for(var i=0;i<n;i++){var c=i%cells,x=(i*137+t*.06*(1+i%3))%1340-60,y=(i*71)%600;quad(x,y,60,60,c%16/16,Math.floor(c/16)/16,1/16,1/16,1);}flush(AT,true);}
+var FULL=new Float32Array([0,0,0,0,1280,0,1,0,0,660,0,1,0,660,0,1,1280,0,1,0,1280,660,1,1]),FB=buf(FULL),FV='attribute vec4 a;varying vec2 u;void main(){u=a.zw;'+POS+'}';
+var TESTS={
+ // what the game does now: positions computed in JS and uploaded each frame
+ sprites:function(n){return function(t){back();crowd(n,t);};},
+ // snow: positions never leave the graphics chip; the vertex shader works them out from the time
+ points:function(n){var d=new Float32Array(n*3),p=prog('attribute vec3 a;uniform float t;void main(){float x=mod(a.x+sin(t*.0008+a.z*9.)*40.+t*.02*a.z,1280.),y=mod(a.y+t*(.03+.09*a.z),660.);gl_Position=vec4(x/640.-1.,1.-y/330.,0.,1.);gl_PointSize=1.5+a.z*3.5;}','void main(){gl_FragColor=vec4(1.);}',[['a',3]]);for(var i=0;i<n;i++){d[i*3]=Math.random()*1280;d[i*3+1]=Math.random()*660;d[i*3+2]=Math.random();}var b=buf(d);
+  return function(t){back();crowd(12,t);p.use(b);gl.disable(gl.BLEND);gl.uniform1f(p.u('t'),t);gl.drawArrays(gl.POINTS,0,n);};},
+ // sprites whose whole flight is computed by the graphics chip: nothing uploaded per frame
+ gpu:function(n){var d=new Float32Array(n*6*7),o=0,p=prog('attribute vec4 a;attribute vec3 q;varying vec2 u;uniform float t;void main(){u=a.zw;float x=mod(q.x+t*q.z,1400.)-60.,y=q.y+sin(t*.003+q.x)*12.;gl_Position=vec4((x+a.x)/640.-1.,1.-(y+a.y)/330.,0.,1.);}','varying vec2 u;uniform sampler2D s;void main(){gl_FragColor=texture2D(s,u);}',[['a',4],['q',3]]);
+  for(var i=0;i<n;i++){var c=i%cells,x=Math.random()*1400,y=Math.random()*600,v=.04+Math.random()*.1;for(var j=0;j<6;j++){d[o++]=CX[j]*60;d[o++]=CY[j]*60;d[o++]=(c%16+CX[j])/16;d[o++]=(Math.floor(c/16)+CY[j])/16;d[o++]=x;d[o++]=y;d[o++]=v;}}var b=buf(d);
+  return function(t){back();p.use(b);gl.enable(gl.BLEND);gl.bindTexture(gl.TEXTURE_2D,AT);gl.uniform1f(p.u('t'),t);gl.drawArrays(gl.TRIANGLES,0,n*6);};},
+ // parallax from slices of one picture, each pixel drawn once
+ bands:function(n){return function(t){var h=660/n;for(var i=0;i<n;i++){var o=t*.03*(i+1)/n*8%1280;quad(-o,i*h,1280,h,0,i/n,1,1/n,1);quad(1280-o,i*h,1280,h,0,i/n,1,1/n,1);}flush(BG,false);crowd(12,t);};},
+ // line scroll: thin strips shifted by a sine wave, for water or heat haze
+ wave:function(n){return function(t){var h=660/n;for(var i=0;i<n;i++)quad(-20+Math.sin(t*.004+i*.3)*14,i*h,1320,h,0,i/n,1,1/n,1);flush(BG,false);crowd(12,t);};},
+ // Mode 7: a perspective floor from one quad, letting the chip do the divide through w
+ mode7:function(n){var c=mk(512,512),q=c.getContext('2d'),i,j;for(i=0;i<8;i++)for(j=0;j<8;j++)box(q,(i+j)%2?'#dbe9f3':'#b2cbdc',i*64,j*64,64,64);box(q,'#c62f36',240,0,32,512);var tx=tex(c,{repeat:true,mip:!!n}),p=prog('attribute vec4 a;varying vec2 u;uniform vec2 o;void main(){u=a.zw+o;gl_Position=vec4(a.x*a.y,0.,0.,a.y);}','varying vec2 u;uniform sampler2D s;void main(){gl_FragColor=texture2D(s,u);}',[['a',4]]);
+  // far edge at the horizon (y=.1), near edge at the bottom: x, w and texture position per corner
+  p=prog('attribute vec4 a;attribute vec2 e;varying vec2 u;uniform float o;void main(){u=vec2(a.z,a.w+o);gl_Position=vec4(a.x*e.x,a.y*e.x,0.,e.x);}','varying vec2 u;uniform sampler2D s;void main(){gl_FragColor=texture2D(s,u);}',[['a',4],['e',2]]);
+  var f=10,L=[-1,.1,-f,0,f,0],R=[1,.1,f,0,f,0],l=[-1,-1,-1,f,1,0],r=[1,-1,1,f,1,0],b=buf(new Float32Array([].concat(L,R,l,l,R,r)));
+  return function(t){quad(0,0,1280,300,0,0,1,.45,1);flush(BG,false);p.use(b);gl.disable(gl.BLEND);gl.bindTexture(gl.TEXTURE_2D,tx);gl.uniform1f(p.u('o'),-t*.002%1);gl.drawArrays(gl.TRIANGLES,0,6);crowd(12,t);};},
+ // torchlight laid over the scene as a second blended layer...
+ light:function(n){var c=mk(64,32),q=c.getContext('2d'),lt=tex(c);return function(t){back();crowd(12,t);lamps(q,n,t);gl.bindTexture(gl.TEXTURE_2D,lt);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);gl.blendFunc(gl.DST_COLOR,gl.ZERO);quad(0,0,1280,660,0,0,1,1,1);flush(lt,true);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);};},
+ // ...or folded into the background shader, so there is no second layer
+ light1:function(n){var c=mk(64,32),q=c.getContext('2d'),lt=tex(c),p=prog(FV,'varying vec2 u;uniform sampler2D s,l;void main(){gl_FragColor=texture2D(s,u)*texture2D(l,u);}',[['a',4]]);return function(t){lamps(q,n,t);p.use(FB);gl.disable(gl.BLEND);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,lt);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,BG);gl.uniform1i(p.u('l'),1);gl.drawArrays(gl.TRIANGLES,0,6);crowd(12,t);};},
+ // a scrolling tile map of any size as one quad: the shader looks up which tile each pixel belongs to
+ tiles:function(n){var m=new Uint8Array(64*64*4),i;for(i=0;i<4096;i++){m[i*4]=Math.random()<.8?0:1+Math.floor(Math.random()*3);m[i*4+3]=255;}var mt=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,mt);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,64,64,0,gl.RGBA,gl.UNSIGNED_BYTE,m);[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER].forEach(function(f){gl.texParameteri(gl.TEXTURE_2D,f,gl.NEAREST);});
+  var c=mk(256,64),q=c.getContext('2d');['#b7d1e3','#8c3b32','#2f9a58','#5c3d2e'].forEach(function(k,i){box(q,k,i*64,0,64,64);box(q,'rgba(255,255,255,.35)',i*64,0,64,8);});var ts=tex(c),p=prog(FV,'precision highp float;varying vec2 u;uniform sampler2D s,l;uniform vec2 o;void main(){vec2 w=u*vec2(20.,10.3)+o,c=floor(w);float k=floor(texture2D(l,(c+.5)/64.).r*255.+.5);gl_FragColor=texture2D(s,vec2((k+clamp(w.x-c.x,.02,.98))/4.,w.y-c.y));}',[['a',4]]);
+  return function(t){p.use(FB);gl.disable(gl.BLEND);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,mt);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,ts);gl.uniform1i(p.u('l'),1);gl.uniform2f(p.u('o'),20+Math.sin(t*.0004)*18,20+Math.cos(t*.0003)*18);gl.drawArrays(gl.TRIANGLES,0,6);crowd(12,t);};},
+ // palette cycling: the picture stores colour numbers and only a 256-pixel palette changes
+ palette:function(){var c=mk(256,128),q=c.getContext('2d'),im=q.createImageData(256,128),x,y;for(y=0;y<128;y++)for(x=0;x<256;x++){var o=(y*256+x)*4;im.data[o]=(Math.sin(x*.07)*40+Math.sin(y*.09+x*.03)*50+128)|0;im.data[o+3]=255;}q.putImageData(im,0,0);var it=tex(c,{near:true,raw:true}),pc=mk(256,1),pq=pc.getContext('2d'),pt=tex(pc),p=prog(FV,'varying vec2 u;uniform sampler2D s,l;uniform float o;void main(){gl_FragColor=texture2D(l,vec2(fract(texture2D(s,u).r+o),.5));}',[['a',4]]);var gr=pq.createLinearGradient(0,0,256,0);['#16264a','#2f9a58','#8fe3c0','#4da3ff','#16264a'].forEach(function(k,i){gr.addColorStop(i/4,k);});pq.fillStyle=gr;pq.fillRect(0,0,256,1);pt=tex(pc);
+  return function(t){p.use(FB);gl.disable(gl.BLEND);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,pt);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,it);gl.uniform1i(p.u('l'),1);gl.uniform1f(p.u('o'),t*.0002%1);gl.drawArrays(gl.TRIANGLES,0,6);crowd(12,t);};},
+ // how many extra full-screen see-through layers can it take?
+ overdraw:function(n){return function(t){back();for(var i=0;i<n;i++)quad(0,0,1280,660,0,0,1,1,.15);flush(BG,true);crowd(12,t);};}
+};
+function lamps(q,n,t){q.globalCompositeOperation='source-over';q.fillStyle='#1a2038';q.fillRect(0,0,64,32);q.globalCompositeOperation='lighter';for(var i=0;i<n;i++){var x=32+Math.sin(t*.0006+i*2)*26,y=16+Math.cos(t*.0009+i*3)*11,r=q.createRadialGradient(x,y,0,x,y,9);r.addColorStop(0,'rgba(255,225,170,1)');r.addColorStop(1,'rgba(255,200,120,0)');q.fillStyle=r;q.fillRect(x-9,y-9,18,18);}}
+function draw(ts){requestAnimationFrame(draw);if(!T)return;if(prev){frames.push(ts-prev);if(frames.length>150)frames.shift();}prev=ts;var a=performance.now();T(ts);js.push(performance.now()-a);if(js.length>150)js.shift();}requestAnimationFrame(draw);
+function pct(a,p){if(!a.length)return 0;var s=a.slice().sort(function(x,y){return x-y;});return Math.round(s[Math.min(s.length-1,Math.floor(s.length*p))]*10)/10;}
+function send(o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));}
+function run(t,n){name=t;N=n;vn=0;T=null;gl.activeTexture(gl.TEXTURE0);try{T=TESTS[t]&&TESTS[t](n);}catch(e){err=String(e);}frames=[];js=[];prev=0;document.getElementById('h').textContent='Render lab: '+t+' '+n;}
+function connect(){ws=new WebSocket('ws://'+location.host+'/tv');ws.onmessage=function(e){var m=JSON.parse(e.data);if(m.k==='hi'){if(build&&build!==m.build)location.reload();build=m.build;}if(m.k==='go')location.href=m.url;if(m.k==='lab'){err='';run(m.test,m.n);}};ws.onclose=function(){setTimeout(connect,1000);};}connect();
+setInterval(function(){var s=frames.reduce(function(a,b){return a+b;},0),e=gl.getError();if(e)err='gl '+e;send({k:'stats',lab:name,n:N,fps:s?Math.round(frames.length*10000/s)/10:0,p95:pct(frames,.95),js:pct(js,.5),err:err});},500);
+if(location.hash){var q=location.hash.slice(1).split(',');run(q[0],+q[1]||0);}
+</script></body></html>

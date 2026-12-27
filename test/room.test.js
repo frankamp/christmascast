@@ -12,6 +12,7 @@ function poke(room, p, rand) {
   if (rand() < .2) room.message(p, { k: 'act', tap: p.tp = p.tp ? 0 : 1 });
   if (['choice', 'pads'].includes(pad.type) && rand() < .05) room.message(p, { k: 'act', c: Math.floor(rand() * 4) });
   if (pad.type === 'number' && rand() < .05) room.message(p, { k: 'act', n: Math.floor(rand() * 15) });
+  if (pad.type === 'grid' && rand() < .1) room.message(p, { k: 'act', b: Math.floor(rand() * 3) * 100 + Math.floor(rand() * 12) });
   if (pad.type === 'draw' && rand() < .3) room.message(p, { k: 'act', s: [[rand(), rand(), rand(), rand()]] });
 }
 function party(n, seed) { const tv = [], room = new Room({ rand: rng(seed), tv: s => tv.push(s) }), ps = Array.from({ length: n }, (_, i) => room.join('t' + i, 'P' + i, () => {})); return { room, ps, tv }; }
@@ -19,8 +20,8 @@ function run(room, ps, until, secs, rand) { for (let i = 0; i < secs * 30; i++) 
 
 for (const g of GAMES) for (const n of [g.min, 3, 12]) test(`${g.id} with ${n} finishes`, () => {
   const { room, ps, tv } = party(n, 5 + n), rand = rng(n + 3); room.start(g.id); room.play();
-  const secs = run(room, ps, () => room.phase !== 'play', 400, rand); assert.equal(room.phase, 'result');
-  assert(room.result.length >= n); for (const r of room.result) assert(Number.isFinite(r.score));
+  const secs = run(room, ps, () => room.phase !== 'play', 900, rand); assert.equal(room.phase, 'result');
+  if (g.coop) { assert(Number.isFinite(room.coop.score)); assert.deepEqual(room.store, {}); console.log(g.id, room.coop.text); } else assert(room.result.length >= n); for (const r of room.result) assert(Number.isFinite(r.score));
   let most = 0; for (const s of tv) { const m = JSON.parse(s); if (m.k !== 's') continue; most = Math.max(most, m.o.length); for (const o of m.o) assert(o.slice(0, 7).every(Number.isFinite) && o[2] > -200 && o[2] < W + 200 && o[3] > -200 && o[3] < H + 200, JSON.stringify(o)); }
   console.log(g.id, 'players', n, 'secs', Math.round(secs), 'max objects', most);
 });
