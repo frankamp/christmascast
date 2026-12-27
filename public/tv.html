@@ -14,7 +14,9 @@ h1{margin:0;font-size:44px;color:#ffe08a}h2{margin:0 0 10px;font-size:26px;color
 table{border-collapse:collapse;font-size:27px}td{padding:5px 26px 5px 0;font-weight:bold}td.r{text-align:right}
 .opts{display:flex;flex-wrap:wrap;margin-top:26px}.opt{width:580px;margin:0 20px 18px 0;padding:18px 24px;font-size:32px;font-weight:bold;border-radius:12px;background:#24427d}.opt.ok{background:#23823f}.opt.no{opacity:.35}.who{margin-top:14px;font-size:25px;font-weight:bold}.who span{margin-right:24px;display:inline-block}
 #paper{background:#fff;display:block;margin:10px auto 0;border-radius:8px}.hide{display:none!important}
-</style></head><body><div id="stage"><canvas id="c" width="640" height="330"></canvas><div id="bar"></div><div id="ui"></div><div id="left"></div><div id="fps"></div></div>
+#ban{position:absolute;left:0;top:60px;width:1280px;height:660px;background:rgba(11,23,48,.86);text-align:center;padding-top:50px}#ban .w{font-size:130px;line-height:170px;height:170px;font-weight:bold;color:#ffd24a;white-space:nowrap;transform-origin:50% 50%}
+#ban .p{font-size:44px;font-weight:bold}#ban .c{font-size:170px;line-height:190px;font-weight:bold;color:#fff}#ban .c.low{color:#ff5a4f}#ban .g{font-size:26px;font-weight:bold;padding:0 40px}#ban .g span{display:inline-block;margin:4px 14px}
+</style></head><body><div id="stage"><canvas id="c" width="640" height="330"></canvas><div id="bar"></div><div id="ui"></div><div id="left"></div><div id="ban" class="hide"></div><div id="fps"></div></div>
 <script src="/sprites.js"></script><script src="/candidates.js"></script><script>
 // Written for the old Chrome builds inside Chromecasts. Measured there: getting pixels to the screen is the
 // bottleneck, not sprites. So the game is one opaque WebGL canvas at half size with nothing on top of it.
@@ -77,7 +79,7 @@ function ringfx(x,y,R,al){var c=cell[cell.length-1].at,u=c%16*64+8,v=Math.floor(
 function lerpA(a,b,f){var d=b-a;return a+Math.atan2(Math.sin(d),Math.cos(d))*f;}
 function byId(l){var o={};l.forEach(function(p){o[p[0]]=p;});return o;}
 var FX={k:[260,24,26],N:[380,0,0],L:[230,0,0],f:[90,20,20],h:[220,50,20],x:[600,50,150],g:[260,40,60],G:[450,60,130]},prev=0;
-function draw(ts){requestAnimationFrame(draw);if(!canvasOn||!gl||!scene||!tA||!snaps.length){prev=0;return;}
+function draw(ts){requestAnimationFrame(draw);if(!canvasOn||ban||!gl||!scene||!tA||!snaps.length){prev=0;return;}
  if(prev){frames.push(ts-prev);if(frames.length>150)frames.shift();}prev=ts;
  var want=ts-off-DELAY,b=snaps[snaps.length-1],a=b,i;for(i=snaps.length-1;i>0;i--)if(snaps[i-1].t<=want){a=snaps[i-1];b=snaps[i];break;}
  var f=b.t>a.t?Math.max(0,Math.min(1,(want-a.t)/(b.t-a.t))):1,old=byId(a.o),cam=a.c+(b.c-a.c)*f;
@@ -112,7 +114,7 @@ function show(canvas){canvasOn=canvas;$('ui').className=canvas?'hide':phase==='p
 function side(m){return el('div','side',null,[el('h1','','ChristmasCast'),(function(){var i=el('img');i.src='/qr.svg';return i;})(),el('div','url',joinUrl.replace('http://','').replace(/\/$/,''))].concat(m.players.map(function(p){return tint(el('div','chip'+(p.on?'':' off'),p.name+' ',[p.ready?el('i','','✓ ready'):null]),p.slot);})));}
 function table(rows){return el('table','',null,rows.map(function(r){return el('tr','',null,r.c.map(function(c,i){return tint(el('td',i?'r':'',c),i?-1:r.slot);}));}));}
 function campText(c){return 'Campaign: game '+(c.i+1)+' of '+c.n+(c.per>1?', match '+c.match+' of '+c.per:'');}
-function room(m){if(m.phase!==phase){if(m.phase==='intro'||m.phase==='final')jingle();if(phase==='play'){panel=null;scene=null;}phase=m.phase;}
+function room(m){if(m.phase!==phase){if(m.phase==='intro'||m.phase==='final')jingle();if(phase==='play'){panel=null;scene=null;}setBan(null);phase=m.phase;}
  if(phase==='play'){show(!panel);if(m.skip)$('bar').dataset.skip=m.skip+'/'+m.need;return;}
  var u=$('ui'),main;u.textContent='';show(false);
  if(phase==='hub')main=el('div','',null,[el('h2','',m.players.length?'Vote on your phone, then lock it in':'Scan the code to join'),el('div','grid',null,options.map(function(o){var v=m.votes[o.id]||0,r=m.rated[o.id];
@@ -133,6 +135,12 @@ function setPanel(p){panel=p;show(!p);if(!p)return;var u=$('ui');
  if(p.who)u.appendChild(who(p));}
 function who(p){return el('div','who',null,p.who.map(function(w){return tint(el('span',w[2]===-1?'off':'',w[0]+(p.ans!=null||p.paper&&w[2]>=0?(p.paper?w[2]===1:w[2]===p.ans)?' ✓':' ✗':w[2]===-2?' ✓':'')),w[1]);}));}
 function inkIn(m){var c=$('paper');if(!c)return;var g=c.getContext('2d');if(m.clear)g.clearRect(0,0,760,500);g.strokeStyle='#1b2b4b';g.lineWidth=6;g.lineCap='round';g.beginPath();m.s.forEach(function(q){g.moveTo(q[0]*760,q[1]*500);g.lineTo(q[2]*760,q[3]*500);});g.stroke();}
+// Giant text over a paused game. The picture underneath stops redrawing, so this costs nothing while it is up.
+var ban=null;
+function setBan(b){var was=ban;ban=b;var d=$('ban');if(!b){d.className='hide';d.textContent='';return;}d.className='';
+ if(!was||was.id!==b.id){d.textContent='';var w=el('div','w','');d.appendChild(w);d.appendChild(el('div','p',b.sub));d.appendChild(el('div','c',''));d.appendChild(el('div','g',''));grow(w,b,1);}
+ var c=d.querySelector('.c');c.textContent=b.t;c.className='c'+(b.t<=3?' low':'');var g=d.querySelector('.g');g.textContent='';b.who.forEach(function(p){g.appendChild(tint(el('span','',p[0]+(p[2]?': '+p[2]:' is choosing...')),p[1]));});}
+function grow(w,b,n){if(!ban||ban.id!==b.id||!w.parentNode)return;w.textContent=b.big.slice(0,n);w.style.transform='none';var r=document.createRange();r.selectNodeContents(w);var s=r.getBoundingClientRect().width/($('stage').getBoundingClientRect().width/1280),k=Math.min(1.15,1200/Math.max(1,s));w.style.transform='scale('+k+')';if(n<b.big.length)setTimeout(function(){grow(w,b,n+1);},70);}
 var barWas='';
 function bar(m){var b=$('bar'),z=JSON.stringify(m);if(z===barWas&&b.firstChild)return;barWas=z;b.textContent='';if(m.msg)b.appendChild(el('span','m',m.msg));m.items.forEach(function(i){b.appendChild(tint(el('span','s',i[0]+(i[1]===''?'':' '+i[1])),i[2]));});if(m.time!==null)b.appendChild(el('span','t',m.time));}
 
@@ -145,7 +153,7 @@ function connect(){ws=new WebSocket('ws://'+location.host+'/tv');
   else if(k==='pong'){rtts.push(now()-m.t);if(rtts.length>40)rtts.shift();}
   else if(k==='hi'){if(build&&build!==m.build)return location.reload();build=m.build;options=m.options;SPR=m.spr;joinUrl=m.joinUrl;buildAtlas();}
   else if(k==='room')room(m);else if(k==='left')$('left').textContent=m.n===null?'':m.n;else if(k==='names'){names=m.n;paintNames();}
-  else if(k==='panel')setPanel(m.p);else if(k==='scene')setScene(m);else if(k==='bar')bar(m);else if(k==='ink')inkIn(m);else if(k==='go')location.href=m.url;};
+  else if(k==='panel')setPanel(m.p);else if(k==='scene')setScene(m);else if(k==='bar')bar(m);else if(k==='ban')setBan(m.b);else if(k==='ink')inkIn(m);else if(k==='go')location.href=m.url;};
  ws.onclose=function(){drops++;setTimeout(connect,1000);};}
 connect();
 function pct(a,p){if(!a.length)return 0;var s=a.slice().sort(function(x,y){return x-y;});return Math.round(s[Math.min(s.length-1,Math.floor(s.length*p))]*10)/10;}

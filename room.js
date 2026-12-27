@@ -117,7 +117,7 @@ export class Room {
   }
   put(cache, key, obj, send) { const s = JSON.stringify(obj); if (cache[key] !== s) { cache[key] = s; send(s); return true; } return false; }
   flush() {
-    const v = this.view(), left = this.t === null ? null : Math.max(0, Math.ceil(this.t)), g = this.phase === 'play' ? this.game : null;
+    const v = this.view(), g = this.phase === 'play' ? this.game : null, ban = g?.banner() ?? null, left = this.t === null ? ban?.t ?? null : Math.max(0, Math.ceil(this.t));
     this.put(this.cache, 'room', v, this.tv); this.put(this.cache, 'left', { k: 'left', n: left }, this.tv);
     if (g) {
       const names = Array(MAX).fill(''); for (const a of g.all()) names[a.slot] = a.p.name;
@@ -125,6 +125,7 @@ export class Room {
       const panel = g.panel(); this.put(this.cache, 'panel', { k: 'panel', p: panel }, this.tv);
       if (!panel && this.cache.scene !== g.key) { this.cache.scene = g.key; this.tv(JSON.stringify({ k: 'scene', ops: g.scene(), bands: g.bands(), snow: g.snowfall() })); }
       if (!(this.cache.barAt > this.now - .4)) { const t = g.left(); if (this.put(this.cache, 'bar', { k: 'bar', time: t === null ? null : Math.max(0, Math.ceil(t)), msg: g.msg(), items: g.hud() }, this.tv)) this.cache.barAt = this.now; }
+      this.put(this.cache, 'ban', { k: 'ban', b: ban }, this.tv);
       if (g.ink) { this.tv(JSON.stringify({ k: 'ink', ...g.ink })); g.ink = null; }
       const r = x => Math.round(x * 10) / 10, e = g.e; g.e = [];
       if (!panel) this.tv(JSON.stringify({ k: 's', t: Math.round(this.now * 1000), c: Math.round(g.cam()), b: g.orbs(), o: g.objs().map(o => [o[0], o[1], r(o[2]), r(o[3]), Math.round(o[4] * 100) / 100, r(o[5]), o[6], o[7] || 0, o[8] === undefined ? -1 : Math.round(o[8] * 100) / 100, ...(o[9] === undefined ? [] : [Math.round(o[9] * 10) / 10])]), e }));

@@ -30,6 +30,7 @@ export class Base {
   snowfall() { return 0; }  // flakes drawn over the scene, moved entirely by the graphics chip
   hud() { return this.all().sort((a, b) => b.score - a.score).slice(0, 8).map(a => [a.p.name, a.score, a.slot]); } // names in the top bar
   team() { return null; }   // co-op games: { score, text, unit }
+  banner() { return null; } // giant text over the paused game: { id, big, sub, t, who: [[name, slot, what they chose]] }
   left() { return null; }
   msg() { return ''; }
   r(a, b) { return a + this.rand() * (b - a); }
