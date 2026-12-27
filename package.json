@@ -1,0 +1,19 @@
+{
+  "name": "christmascast",
+  "version": "1.0.0",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": "Christmas party games on a Chromecast, played from any phone",
+  "type": "module",
+  "dependencies": {
+    "multicast-dns": "^7.2.5",
+    "qrcode": "^1.5.4",
+    "ws": "^8.23.4"
+  },
+  "main": "server.js"
+}

@@ -1,0 +1,135 @@
+// Everything around the games: joining, voting, readying up, campaigns and the shared scoreboard.
+import { GAMES, SPR } from './games/index.js';
+const POINTS = [10, 7, 5, 4, 3, 2], ELVES = ['Jingle', 'Tinsel', 'Nutmeg', 'Figgy'], MAX = 12;
+// Campaigns need at least three different games to be worth playing.
+export const CAMPAIGNS = GAMES.length < 3 ? [] : [{ id: 'c5', games: Math.min(5, GAMES.length), per: 1 }, ...(GAMES.length >= 8 ? [{ id: 'c10', games: Math.min(10, GAMES.length), per: 1 }, { id: 'c10x2', games: Math.min(10, GAMES.length), per: 2 }] : [])];
+const avg = GAMES.reduce((a, g) => a + g.est + 30, 0) / GAMES.length;
+export const OPTIONS = [...GAMES.map(g => ({ id: g.id, name: g.name, how: g.how, min: g.min, candidate: !!g.candidate })),
+  ...CAMPAIGNS.map(c => ({ id: c.id, camp: true, min: 1, name: `Campaign: ${c.games} games`, how: `${c.per} match${c.per > 1 ? 'es' : ''} each, about ${Math.round(c.games * c.per * avg / 300) * 5} min` }))];
+
+export class Room {
+  constructor({ store = {}, ratings = {}, save = () => {}, tv = () => {}, rand = Math.random } = {}) {
+    Object.assign(this, { store, ratings, save, tv, rand }); // store: token -> {name, points, wins, played, campaigns, games}
+    this.players = new Map(); this.nextId = 1; this.phase = 'hub'; this.t = null; this.game = null; this.meta = null; this.camp = null; this.result = null; this.cache = {}; this.now = 0; this.last = null;
+  }
+  on() { return [...this.players.values()].filter(p => p.send); }
+  join(token, name, send) {
+    let p = [...this.players.values()].find(q => q.token === token);
+    if (!p) {
+      if (this.players.size >= MAX) return null;
+      const used = new Set([...this.players.values()].map(q => q.slot)); let slot = 0; while (used.has(slot)) slot++;
+      p = { id: this.nextId++, token, slot, vote: null, ready: false, sw: null }; this.players.set(p.id, p);
+    }
+    p.send = send; p.gone = 0; p.cache = {}; p.name = this.unique(name, p);
+    if (this.store[token]) this.store[token].name = p.name;
+    if (this.game && !this.game.P.has(p.id)) { // make room by sending an elf home, first one wearing the same colour
+      const bots = this.game.all().filter(a => a.bot), b = bots.find(a => a.slot === p.slot) || bots[0]; if (b) this.game.remove(b.id);
+      this.game.add(p);
+    }
+    return p;
+  }
+  unique(name, p) { const taken = new Set([...this.players.values()].filter(q => q !== p).map(q => q.name.toLowerCase())); let n = name, i = 2; while (taken.has(n.toLowerCase())) n = `${name.slice(0, 8)} ${i++}`; return n; }
+  drop(p) { p.send = null; p.gone = 0; if (this.game) this.game.input(p.id, { mx: 0, my: 0, ax: 0, ay: 0, f: false }); }
+  allowed(o) { return !!o && this.on().length >= o.min; }
+  message(p, m) {
+    if (m.k === 'vote' && this.phase === 'hub') { const o = OPTIONS.find(x => x.id === m.id); if (this.allowed(o) && p.vote !== o.id) { p.vote = o.id; p.ready = false; } }
+    else if (m.k === 'ready') { if (this.phase !== 'hub' || p.vote) p.ready = !!m.on; }
+    else if (m.k === 'rate' && this.phase === 'result' && this.meta?.candidate) { (this.ratings[this.meta.id] ||= {})[p.token] = m.v > 0 ? 1 : -1; this.save(); }
+    else if (m.k === 'switch' && ['play', 'intro', 'result'].includes(this.phase)) p.sw = m.v === 'skip' || (m.v === 'end' && this.camp) ? m.v : null;
+    else if (this.phase === 'play' && this.game) { if (m.k === 'in') this.game.input(p.id, m.v); else if (m.k === 'act') this.game.act(p.id, m); }
+  }
+  enter(phase, t) { this.phase = phase; this.t = t; for (const p of this.players.values()) { p.ready = false; p.sw = null; } }
+  hub() { this.game = this.meta = this.camp = null; this.enter('hub', null); for (const p of this.players.values()) p.vote = null; }
+  shuffle(l) { l = [...l]; for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(this.rand() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; }
+  choose() {
+    const n = {}; for (const p of this.on()) if (p.vote && p.ready && this.allowed(OPTIONS.find(o => o.id === p.vote))) n[p.vote] = (n[p.vote] || 0) + 1;
+    const top = Math.max(0, ...Object.values(n)), tied = Object.keys(n).filter(k => n[k] === top); if (!tied.length) return this.hub();
+    this.start(tied[Math.floor(this.rand() * tied.length)]);
+  }
+  start(id) {
+    const c = CAMPAIGNS.find(x => x.id === id);
+    if (!c) { this.camp = null; return this.intro(GAMES.find(g => g.id === id)); }
+    const can = GAMES.filter(g => this.on().length >= g.min);
+    this.camp = { per: c.per, list: this.shuffle(can).slice(0, c.games), i: 0, match: 1, pts: {} }; this.intro(this.camp.list[0]);
+  }
+  intro(meta) { this.meta = meta; this.game = null; this.enter('intro', this.camp ? 25 : 8); }
+  play() {
+    const people = this.on(), used = new Set([...this.players.values()].map(p => p.slot)), bots = [];
+    for (let s = MAX - 1; s >= 0 && people.length + bots.length < this.meta.bots; s--) if (!used.has(s)) bots.push({ id: this.nextId++, name: ELVES[bots.length], slot: s, bot: true });
+    this.game = new this.meta.cls([...people, ...bots], this.rand); this.enter('play', null); this.cache = {};
+  }
+  finish() {
+    const rows = this.game.all().map(a => ({ id: a.id, name: a.p.name, slot: a.slot, bot: a.bot, score: a.score, token: a.p.token })).sort((a, b) => b.score - a.score);
+    for (const r of rows) {
+      const place = rows.findIndex(q => q.score === r.score); r.place = place + 1; r.pts = r.bot ? 0 : r.score > 0 ? POINTS[place] || 1 : 1; if (r.bot) continue;
+      const s = this.store[r.token] ||= { name: r.name, points: 0, wins: 0, played: 0, campaigns: 0, games: {} }, g = s.games[this.meta.id] ||= { points: 0, wins: 0, played: 0 }, w = place === 0 && r.score > 0 ? 1 : 0;
+      s.name = r.name; for (const o of [s, g]) { o.points += r.pts; o.wins += w; o.played++; }
+      if (this.camp) { const c = this.camp.pts[r.token] ||= { pts: 0 }; c.name = r.name; c.slot = r.slot; c.pts += r.pts; }
+    }
+    this.last = this.meta.id; this.result = rows; this.game = null; this.enter('result', 15); this.save();
+  }
+  advance(skip) { // after a match, or when people vote to move on
+    const c = this.camp; if (!c) return this.hub();
+    if (!skip && c.match < c.per) { c.match++; return this.intro(this.meta); }
+    c.match = 1; do c.i++; while (c.i < c.list.length && this.on().length < c.list[c.i].min);
+    if (c.i < c.list.length) return this.intro(c.list[c.i]);
+    this.podium();
+  }
+  podium() {
+    const s = this.standings(); this.game = null; if (!s.length) return this.hub();
+    for (const [tok, r] of Object.entries(this.camp.pts)) if (r.pts === s[0].pts && this.store[tok]) this.store[tok].campaigns++;
+    this.save(); this.enter('final', 45);
+  }
+  standings() { return this.camp ? Object.values(this.camp.pts).sort((a, b) => b.pts - a.pts) : []; }
+  step(dt) {
+    this.now += dt;
+    for (const p of [...this.players.values()]) if (!p.send && (p.gone += dt) > 20) { this.players.delete(p.id); this.game?.remove(p.id); }
+    const on = this.on(), n = on.length, ready = on.filter(p => p.ready).length, all = n > 0 && ready === n;
+    if (!this.players.size) { if (this.phase !== 'hub' || this.t !== null) this.hub(); }
+    else if (this.phase === 'hub') {
+      if (all) this.t = Math.min(this.t ?? 3, 3); else if (ready > n / 2) this.t ??= 20; else this.t = null;
+      if (this.t !== null && (this.t -= dt) <= 0) this.choose();
+    } else if (n) { // everything else pauses if every phone has dropped
+      const sw = v => on.filter(p => p.sw === v).length;
+      if (sw('end') > n / 2) this.podium();
+      else if (sw('skip') + sw('end') > n / 2) { this.game = null; this.advance(true); }
+      else if (this.phase === 'play') { this.game.step(dt); if (this.game.done) this.finish(); }
+      else { if (all) this.t = Math.min(this.t, 1.5); if ((this.t -= dt) <= 0) ({ intro: () => this.play(), result: () => this.advance(false), final: () => this.hub() })[this.phase](); }
+    }
+    this.flush();
+  }
+  board() { return Object.values(this.store).sort((a, b) => b.points - a.points).slice(0, 12).map(s => ({ name: s.name, points: s.points, wins: s.wins, campaigns: s.campaigns })); }
+  rated() { return Object.fromEntries(Object.entries(this.ratings).map(([id, r]) => { const v = Object.values(r); return [id, [v.filter(x => x > 0).length, v.filter(x => x < 0).length]]; })); }
+  champs() { const o = {}; for (const g of GAMES) { let b = null; for (const s of Object.values(this.store)) { const q = s.games[g.id]; if (q && q.points && (!b || q.points > b[1])) b = [s.name, q.points]; } if (b) o[g.id] = b[0]; } return o; }
+  view() {
+    const c = this.camp, votes = {}; for (const p of this.on()) if (p.vote) votes[p.vote] = (votes[p.vote] || 0) + 1;
+    return { k: 'room', phase: this.phase, game: this.meta && { id: this.meta.id, name: this.meta.name, how: this.meta.how, candidate: !!this.meta.candidate }, last: this.last, votes, n: this.on().length,
+      players: [...this.players.values()].map(p => ({ id: p.id, name: p.name, slot: p.slot, on: !!p.send, ready: p.ready, vote: p.vote })), skip: this.on().filter(p => p.sw).length, need: Math.floor(this.on().length / 2) + 1,
+      camp: c && { i: c.i, n: c.list.length, match: c.match, per: c.per, standings: this.standings() },
+      board: this.phase === 'play' ? [] : this.board(), champs: this.phase === 'hub' ? this.champs() : {}, rated: this.phase === 'hub' ? this.rated() : {}, result: this.phase === 'result' ? this.result.map(({ token, ...r }) => r) : null };
+  }
+  put(cache, key, obj, send) { const s = JSON.stringify(obj); if (cache[key] !== s) { cache[key] = s; send(s); return true; } return false; }
+  flush() {
+    const v = this.view(), left = this.t === null ? null : Math.max(0, Math.ceil(this.t)), g = this.phase === 'play' ? this.game : null;
+    this.put(this.cache, 'room', v, this.tv); this.put(this.cache, 'left', { k: 'left', n: left }, this.tv);
+    if (g) {
+      const names = Array(MAX).fill(''); for (const a of g.all()) names[a.slot] = a.p.name;
+      this.put(this.cache, 'names', { k: 'names', n: names }, this.tv);
+      const panel = g.panel(); this.put(this.cache, 'panel', { k: 'panel', p: panel }, this.tv);
+      if (!panel && this.cache.scene !== g.key) { this.cache.scene = g.key; this.tv(JSON.stringify({ k: 'scene', ops: g.scene(), bands: g.bands() })); }
+      if (!(this.cache.barAt > this.now - .4)) { const t = g.left(); if (this.put(this.cache, 'bar', { k: 'bar', time: t === null ? null : Math.max(0, Math.ceil(t)), msg: g.msg(), items: g.all().sort((a, b) => b.score - a.score).slice(0, 8).map(a => [a.p.name, a.score, a.slot]) }, this.tv)) this.cache.barAt = this.now; }
+      if (g.ink) { this.tv(JSON.stringify({ k: 'ink', ...g.ink })); g.ink = null; }
+      const r = x => Math.round(x * 10) / 10, e = g.e; g.e = [];
+      if (!panel) this.tv(JSON.stringify({ k: 's', t: Math.round(this.now * 1000), c: Math.round(g.cam()), o: g.objs().map(o => [o[0], o[1], r(o[2]), r(o[3]), Math.round(o[4] * 100) / 100, r(o[5]), o[6], o[7] || 0, o[8] === undefined ? -1 : Math.round(o[8] * 100) / 100, ...(o[9] === undefined ? [] : [Math.round(o[9] * 10) / 10])]), e }));
+      else if (e.length) this.tv(JSON.stringify({ k: 'fx', e }));
+    }
+    for (const p of this.on()) {
+      const a = g?.P.get(p.id);
+      this.put(p.cache, 'room', { ...v, you: { id: p.id, slot: p.slot, name: p.name, vote: p.vote, ready: p.ready, sw: p.sw, rate: (this.meta && this.ratings[this.meta.id]?.[p.token]) || 0 } }, p.send);
+      this.put(p.cache, 'left', { k: 'left', n: left }, p.send);
+      if (g) { this.put(p.cache, 'pad', { k: 'pad', p: a ? g.pad(p.id) : { type: 'wait', title: 'You are in the next match' } }, p.send); this.put(p.cache, 'score', { k: 'score', n: a ? a.score : 0 }, p.send); } else p.cache.pad = null;
+    }
+  }
+  tvJoined() { this.cache = {}; const g = this.game; if (g?.strokes) g.ink = { clear: true, s: [...g.strokes] }; } // resend everything on the next tick
+}
+export { SPR, MAX };

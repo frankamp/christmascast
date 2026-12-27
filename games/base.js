@@ -1,0 +1,41 @@
+// Shared pieces for games. A game is a pure simulation: no sockets, no timers, everything driven by step(dt).
+// TV budget: about 25 fps with one opaque canvas, so few moving objects and static backgrounds.
+import { W, H } from './tank-sim.js';
+export { W, H };
+// Sprite names become small numbers on the wire. Register them when the module loads; public/sprites.js paints them.
+export const SPR = [];
+export const register = (...names) => { for (const n of names) if (!SPR.includes(n)) SPR.push(n); return Object.fromEntries(names.map(n => [n, SPR.indexOf(n)])); };
+export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+export const blank = () => ({ mx: 0, my: 0, ax: 0, ay: 0, f: false });
+
+export class Base {
+  constructor(players, rand = Math.random) {
+    this.rand = rand; this.P = new Map(); this.e = []; this.done = false; this.nid = 1000; this.key = '0'; this.ink = null;
+    this.setup(); for (const p of players) this.add(p); this.begin();
+  }
+  setup() {} begin() {} init() { return {}; }
+  add(p) { if (!this.P.has(p.id)) this.P.set(p.id, { p, id: p.id, slot: p.slot, bot: !!p.bot, score: 0, in: blank(), ...this.init(p) }); }
+  remove(id) { this.P.delete(id); }
+  input(id, m) { const a = this.P.get(id); if (a) Object.assign(a.in, m); }
+  act() {}            // one-off input: a tap, an answer, a pen stroke
+  step() {}
+  all() { return [...this.P.values()]; }
+  pad() { return { type: 'wait', title: 'Watch the TV' }; }
+  panel() { return null; }  // text screen instead of the canvas
+  scene() { return []; }    // static background, resent when this.key changes
+  objs() { return []; }     // [id, sprite, x, y, angle, size, slot, showName, bar]
+  cam() { return 0; }       // horizontal scroll, used with bands()
+  bands() { return null; }  // [[y, height, speed]]: slices of the background that scroll at their own speed
+  left() { return null; }
+  msg() { return ''; }
+  r(a, b) { return a + this.rand() * (b - a); }
+  shuffle(l) { l = [...l]; for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(this.rand() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; }
+  drive(a, speed, acc, dt) {
+    const m = Math.hypot(a.in.mx, a.in.my), k = m > 1 ? 1 / m : 1, go = m > .1;
+    const dx = (go ? a.in.mx * k * speed : 0) - a.vx, dy = (go ? a.in.my * k * speed : 0) - a.vy, d = Math.hypot(dx, dy), f = d ? Math.min(1, acc * dt / d) : 0;
+    a.vx += dx * f; a.vy += dy * f; a.x += a.vx * dt; a.y += a.vy * dt;
+  }
+}
+export const snow = (extra = []) => [['r', 0, 0, W, H, '#a9c6db'], ...[[180, 140, 130], [560, 90, 90], [980, 190, 150], [330, 480, 160], [760, 530, 120], [1150, 520, 110]].map(([x, y, r]) => ['c', x, y, r, '#b7d1e3']), ...extra];
+export const night = (extra = []) => [['r', 0, 0, W, H, '#16264a'], ...Array.from({ length: 40 }, (_, i) => ['c', (i * 397) % W, (i * 211) % 430, 1.5 + i % 3, '#dfe9ff']), ...extra];
+

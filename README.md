@@ -1,0 +1,52 @@
+# ChristmasCast
+
+Christmas party games for the living room. The TV shows the game through a Chromecast, a laptop runs it, and every phone in the room is a controller. Nobody installs an app: scan the code on the TV and play.
+
+## Play
+
+You need a laptop with [Node.js](https://nodejs.org) 20 or newer, a Chromecast, and everyone on the same Wi-Fi.
+
+```
+git clone https://github.com/frankamp/christmascast
+cd christmascast
+npm install
+npm start
+```
+
+1. The laptop lists the Chromecasts it finds. Type the number of your TV and press Enter. The first launch can take up to a minute on slow internet.
+2. Scan the QR code on the TV with any phone, type a name and tap Join.
+3. Vote for a game and lock it in. It starts when everyone is locked in, or shortly after most people are.
+
+No Chromecast? Open the TV link it prints in any browser, for example on a laptop plugged into the TV. Laptops can also join as players, using WASD, the arrow keys and space.
+
+To go straight to a TV next time: `npm start -- "Living Room TV"`
+
+## How it works
+
+- **Voting:** everyone picks a game on their phone. During a game, open Menu to vote to move on; it needs a majority.
+- **Scoreboard:** points carry across every game and are saved in `data/scores.json` on the laptop. Delete that file to start again.
+- **Elves** fill empty places in action games when there are only a few of you.
+- **Dropped phones** can rejoin within 20 seconds and keep their place.
+
+## Games
+
+- **Snow Tanks:** drive with one thumb, aim and throw with the other. First to 10 wins.
+
+More are being tested. Campaigns, which play a set of games in a row, appear once there are at least three.
+
+## If something goes wrong
+
+- **Phones cannot open the page:** check they are on the same Wi-Fi, not a guest network, and that the laptop firewall allows Node.
+- **Wrong address in the QR code** (a VPN, or several networks): `HOST_IP=192.168.1.20 npm start`
+- **Port in use:** `PORT=3100 npm start`
+- **The TV shows an error on launch:** the Chromecast needs the internet to start. After that the game only uses your own network.
+
+There are no passwords and no encryption, so run it on a home network you trust.
+
+## Technical notes
+
+The laptop runs the simulation at 30 steps a second and sends small position updates. The Chromecast draws them itself, so no video is streamed. It loads the page through [DashCast](https://github.com/stestagg/dashcast), a public Cast receiver, so there is no developer account to set up. That also means launching depends on DashCast staying online.
+
+On an older Chromecast, sprites are cheap but getting pixels to the screen is not. One opaque WebGL canvas at half size, with nothing layered on top, beat every other approach we measured.
+
+A game is a class in `games/` with no networking in it: see `games/base.js` and `games/tanks.js`. Run the tests with `npm test`.

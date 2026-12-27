@@ -1,0 +1,7 @@
+node_modules/
+data/
+.DS_Store
+# local only: games still being vetted, and early experiments
+candidates/
+lab/dots/
+lab/tanks-classic/
