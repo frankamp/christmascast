@@ -4,8 +4,8 @@ import { GAMES } from '../games/index.js';
 import fs from 'node:fs';
 import { W, H, SPR } from '../games/base.js';
 import { Nav, hits } from '../games/nav.js';
-import { Room, OPTIONS } from '../room.js';
-const has = id => GAMES.some(g => g.id === id), skip = GAMES.length < 3 && 'needs candidates/';
+import { Room, OPTIONS, CAMPAIGNS } from '../room.js';
+const has = id => GAMES.some(g => g.id === id), skip = !has('quiz') && 'needs candidates/';
 const DT = 1 / 30, rng = (s = 11) => () => (s = (s * 16807) % 2147483647) / 2147483647;
 // a person who mashes everything at random
 function poke(room, p, rand) {
@@ -14,7 +14,7 @@ function poke(room, p, rand) {
   if (rand() < .2) room.message(p, { k: 'act', tap: p.tp = p.tp ? 0 : 1 });
   if (['choice', 'pads'].includes(pad.type) && rand() < .05) room.message(p, { k: 'act', c: Math.floor(rand() * 4) });
   if (pad.type === 'number' && rand() < .05) room.message(p, { k: 'act', n: Math.floor(rand() * 15) });
-  if (pad.type === 'grid' && rand() < .1) room.message(p, { k: 'act', b: Math.floor(rand() * 3) * 100 + Math.floor(rand() * 12) });
+  if (pad.type === 'build' && rand() < .2) room.message(p, { k: 'act', ...[{ t: 1 }, { b: 1 }, { b: 1 }, { t: -1 }, { sell: rand() < .1 }][Math.floor(rand() * 5)] });
   if (pad.type === 'draw' && rand() < .3) room.message(p, { k: 'act', s: [[rand(), rand(), rand(), rand()]] });
 }
 function party(n, seed) { const tv = [], room = new Room({ rand: rng(seed), tv: s => tv.push(s) }), ps = Array.from({ length: n }, (_, i) => room.join('t' + i, 'P' + i, () => {})); return { room, ps, tv }; }
@@ -48,7 +48,7 @@ test('skip vote needs a majority and awards nothing', () => {
 test('drawing needs two people', { skip }, () => { const { room, ps: [a] } = party(1, 1); room.message(a, { k: 'vote', id: 'draw' }); assert.equal(a.vote, null); });
 for (const o of OPTIONS.filter(o => o.camp)) test(`${o.id} plays through to the podium`, () => {
   const { room, ps } = party(3, 9), rand = rng(4); let matches = 0; const f = room.finish.bind(room); room.finish = () => { matches++; f(); }; room.start(o.id);
-  run(room, ps, () => room.phase === 'final', 9000, rand); assert.equal(matches, { c5: 5, c10: 10, c10x2: 20 }[o.id]);
+  run(room, ps, () => room.phase === 'final', 9000, rand); assert.equal(matches, (c => c.games * c.per)(CAMPAIGNS.find(c => c.id === o.id)));
   const s = room.standings(); assert.equal(s.length, 3); assert.equal(s.reduce((a, r) => a + r.pts, 0), Object.values(room.store).reduce((a, r) => a + r.points, 0));
   assert(Object.values(room.store).some(r => r.campaigns === 1));
 });

@@ -128,7 +128,7 @@ export class Room {
       this.put(this.cache, 'ban', { k: 'ban', b: ban }, this.tv);
       if (g.ink) { this.tv(JSON.stringify({ k: 'ink', ...g.ink })); g.ink = null; }
       const r = x => Math.round(x * 10) / 10, e = g.e; g.e = [];
-      if (!panel) this.tv(JSON.stringify({ k: 's', t: Math.round(this.now * 1000), c: Math.round(g.cam()), b: g.orbs(), o: g.objs().map(o => [o[0], o[1], r(o[2]), r(o[3]), Math.round(o[4] * 100) / 100, r(o[5]), o[6], o[7] || 0, o[8] === undefined ? -1 : Math.round(o[8] * 100) / 100, ...(o[9] === undefined ? [] : [Math.round(o[9] * 10) / 10])]), e }));
+      if (!panel) this.tv(JSON.stringify({ k: 's', t: Math.round(this.now * 1000), c: Math.round(g.cam()), b: g.orbs(), g: g.rings(), o: g.objs().map(o => [o[0], o[1], r(o[2]), r(o[3]), Math.round(o[4] * 100) / 100, r(o[5]), o[6], o[7] || 0, o[8] === undefined ? -1 : Math.round(o[8] * 100) / 100, ...(o[9] === undefined ? [] : [Math.round(o[9] * 10) / 10])]), e }));
       else if (e.length) this.tv(JSON.stringify({ k: 'fx', e }));
     }
     for (const p of this.on()) {

@@ -30,12 +30,26 @@ To go straight to a TV next time: `npm start -- "Living Room TV"`
 
 ## Games
 
+| | |
+|---|---|
+| ![Snow Tanks](docs/snow-tanks.png) **Snow Tanks** | ![Ostrich Derby](docs/ostrich-derby.png) **Ostrich Derby** |
+| ![Present Grab](docs/present-grab.png) **Present Grab** | ![Save the Tree](docs/save-the-tree.png) **Save the Tree** (co-op) |
+| ![Christmas Survivors](docs/christmas-survivors.png) **Christmas Survivors** (co-op) | ![Levelling up in Christmas Survivors](docs/upgrade.png) Levelling up |
+
+**Everyone for themselves**
+
 - **Snow Tanks:** drive with one thumb, aim and throw with the other. First to 10 wins.
-- **Christmas Survivors** (co-op): four levels with a boss in each. Your weapons fire themselves, so keep moving, collect sugar and pick an upgrade on your phone each time the team levels up. Upgrades come in four families (Frost, Spark, Sweet and Hearth) with bonuses for sticking to one, pairs of weapons fuse, and one player's frost sets up another's lightning or fire.
+- **Ostrich Derby:** jump the candy canes and hold to sprint, but do not run out of puff. Two heats.
+- **Present Grab:** collect the most presents in a minute. Gold is worth 3. Run from the Grump, who steals them.
 
-Co-op games give no points; the team plays to beat its own best run.
+**Together**
 
-More are being tested. Campaigns, which play a set of scoring games in a row, appear once there are at least three.
+- **Christmas Survivors**: four levels with a boss in each. Your weapons fire themselves, so keep moving, collect sugar and pick an upgrade on your phone each time the team levels up. Upgrades come in four families (Frost, Spark, Sweet and Hearth) with bonuses for sticking to one, pairs of weapons fuse, and one player's frost sets up another's lightning or fire.
+- **Save the Tree:** tower defence with 8 towers and 12 waves. One person places towers from their phone while everyone else fights and grabs coins. The builder changes every wave.
+
+Co-op games give no points; the team plays to beat its own best run. The scoring games can be played one at a time or as a campaign, which plays them all in a row and crowns a champion.
+
+More games are being tested.
 
 ## If something goes wrong
 
