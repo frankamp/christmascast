@@ -3,7 +3,7 @@
 import { Base, W, H, clamp, blank, register } from './base.js';
 const S = register('elf', 'ring', 'glow', 'snowball', 'cookie', 'cane', 'pudding', 'orb', 'ghost', 'snowman', 'cracker', 'grump', 'coin', 'step', 'tileok', 'tilebad', 'pips', 'bigtree', 'gman', 'mouse', 'nutw', 'baker', 'thief', 'tsnow', 'tice', 'tcannon', 'tlights', 'tspin', 'tcane', 'tbell', 'tshop', 'tree');
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), GOAL = { x: 1180, y: 340 };
-export const TUNE = { hp: .8, count: 1, coins: 1, boss: 1 };
+export const TUNE = { hp: .8, count: 1, coins: 1, boss: 1, bonus: .75 };
 export const TOWERS = [
   { n: 'Snowman', s: 'tsnow', d: 'Quick snowballs', cost: 20, R: 175, cd: .75, dmg: 1.2 },
   { n: 'Icicle', s: 'tice', d: 'Slows everything nearby', cost: 30, R: 125, cd: 1.2, dmg: .5 },
@@ -20,7 +20,10 @@ const FOE = {
   nutw: { s: 'nutw', hp: 9, sp: 44, z: 74, c: 5, arm: .8, hurt: 2 }, snowman: { s: 'snowman', hp: 6, sp: 50, z: 64, c: 2 }, mini: { s: 'snowman', hp: 2, sp: 84, z: 40, c: 1 }, cracker: { s: 'cracker', hp: 4, sp: 76, z: 50, c: 3 }, baker: { s: 'baker', hp: 8, sp: 54, z: 60, c: 5 },
 };
 const WAVES = [['Gingerbread march', 'gman'], ['Mouse rush', 'mouse mouse gman'], ['Coin thieves', 'gman gman thief'], ['The Giant Gingerbread', 'gman mouse', 'gman'], ['Ghosts fly over towers', 'ghost ghost gman'], ['Nutcracker guard', 'nutw gman'], ['Crackers knock out towers', 'cracker gman mouse'], ['The Ghost King', 'ghost mouse', 'ghost'],
-  ['Snowmen split in two', 'snowman snowman nutw'], ['Bakers heal the rest', 'baker gman nutw mouse'], ['Everybody at once', 'mouse ghost nutw snowman cracker thief baker'], ['THE GRUMP', 'gman nutw ghost cracker baker', 'grump']];
+  ['Snowmen split in two', 'snowman snowman nutw'], ['Bakers heal the rest', 'baker gman nutw mouse'], ['Everybody at once', 'mouse ghost nutw snowman cracker thief baker'], ['THE GRUMP', 'gman nutw ghost cracker baker', 'grump'],
+  // the bonus level, for teams that save the tree
+  ['Stampede on the ice', 'mouse mouse thief gman'], ['Two giants', 'nutw snowman cracker', 'gman gman'], ['Haunted bakery', 'ghost ghost baker thief nutw', 'ghost'], ['THE GRUMP IS BACK, WITH FRIENDS', 'nutw ghost cracker baker thief snowman', 'gman ghost grump']];
+const MAIN = 12, EXTRA = WAVES.length - MAIN;
 // Each map has three roads that share their last stretch. The second opens in wave 4, the third in wave 7.
 const OPENS = [1, 4, 7];
 const MAPS = [
@@ -28,13 +31,17 @@ const MAPS = [
   { roads: [[[-30, 520], [240, 520], [240, 160], [520, 160], [520, 520], [800, 520], [800, 240], [1000, 240], [1000, 340], [1180, 340]], [[380, -30], [380, 160], [520, 160], [520, 520], [800, 520], [800, 240], [1000, 240], [1000, 340], [1180, 340]], [[660, 690], [660, 520], [800, 520], [800, 240], [1000, 240], [1000, 340], [1180, 340]]], pines: [[80, 100], [660, 80], [960, 600], [80, 380]] },
   { roads: [[[-30, 340], [200, 340], [200, 120], [640, 120], [640, 340], [400, 340], [400, 560], [880, 560], [880, 340], [1180, 340]], [[-30, 560], [400, 560], [880, 560], [880, 340], [1180, 340]], [[880, -30], [880, 340], [1180, 340]]], pines: [[80, 120], [760, 80], [1040, 560], [1060, 120]] },
 ];
+// The bonus track: three roads from three sides, nearly all open at once, and ice that makes everyone quicker.
+export const BONUS = { opens: [13, 13, 14], ice: 1.15, ground: ['#2d3560', '#343d6c', '#5a669e', '#3b4678', '#48548a'], road: ['#1b2145', '#93b9d4', '#c1e0f1'],
+  roads: [[[-30, 100], [520, 100], [520, 280], [160, 280], [160, 480], [680, 480], [680, 340], [1180, 340]], [[-30, 600], [880, 600], [880, 340], [1180, 340]], [[760, -30], [760, 180], [1000, 180], [1000, 340], [1180, 340]]], pines: [[60, 200], [400, 380], [900, 60], [1060, 560]] };
 // a road as points every 10 pixels, so distance walked is just an index
 const pave = pts => { const l = []; for (let i = 1; i < pts.length; i++) { const [a, b] = pts[i - 1], [c, d] = pts[i], n = (Math.abs(c - a) + Math.abs(d - b)) / 10; for (let k = 0; k < n; k++) l.push({ x: a + (c - a) * k / n, y: b + (d - b) * k / n, a: Math.atan2(d - b, c - a) }); } const e = pts[pts.length - 1]; l.push({ x: e[0], y: e[1], a: 0 }); return l; };
-for (const m of MAPS) m.paths = m.roads.map(pave);
+for (const m of [...MAPS, BONUS]) m.paths = m.roads.map(pave);
 const SPIN = 3;
 
 export class SaveTheTree extends Base {
-  setup() { this.wave = 0; this.clock = 0; this.coins = 70; this.tree = 20; this.foes = []; this.shots = []; this.tow = []; this.items = []; this.dead = []; this.build = null; this.turn = -1; this.map = MAPS[Math.floor(this.rand() * MAPS.length)]; this.kills = 0; this.shake = 0; this.note = ''; this.noteT = 0; }
+  setup() { this.wave = 0; this.clock = 0; this.coins = 70; this.tree = 20; this.foes = []; this.shots = []; this.tow = []; this.items = []; this.dead = []; this.build = null; this.turn = -1; this.map = MAPS[Math.floor(this.rand() * MAPS.length)]; this.kills = 0; this.shake = 0; this.note = ''; this.noteT = 0; this.show = 0; }
+  get opens() { return this.map.opens || OPENS; } get extra() { return this.wave > MAIN; }
   init() { return { x: this.r(940, 1080), y: this.r(230, 450), vx: 0, vy: 0, cd: 0, face: 1, stun: 0, safe: 0, pow: 0, walk: 0, cx: 640, cy: 240, k: 0 }; }
   begin() { this.next(); }
   humans() { return this.all().filter(a => !a.bot); }
@@ -64,17 +71,21 @@ export class SaveTheTree extends Base {
   auto(dt) { // with nobody holding a phone, a computer builds, which is also how the difficulty is tuned
     if ((this.aT = (this.aT ?? 1) - dt) > 0) return; this.aT = .7; const a = this.all()[0]; if (!a) return; const ok = this.tow.filter(t => t.lv < MAXLV && this.coins >= up(t));
     if (ok.length && this.tow.length > 4 && this.rand() < .55) { const t = ok[Math.floor(this.rand() * ok.length)]; a.cx = t.x; a.cy = t.y; this.place(a); return; }
-    const k = [0, 0, 1, 2, 2, 3, 4, 4, 5, 6][Math.floor(this.rand() * 10)]; if (this.coins < TOWERS[k].cost) return; a.k = k; let b = null, bs = 0; for (let i = 0; i < 14; i++) { const p = { x: 80 + Math.floor(this.rand() * 28) * 40, y: 80 + Math.floor(this.rand() * 14) * 40 }; let s = 0; this.map.paths.forEach((l, j) => { if (this.wave + 1 >= OPENS[j]) for (let q = 0; q < l.length; q += 3) if (dist(p, l[q]) < (TOWERS[k].R || 100)) s++; }); if (s > bs && !this.why(p)) { bs = s; b = p; } } // likes covering a lot of road
+    const k = [0, 0, 1, 2, 2, 3, 4, 4, 5, 6][Math.floor(this.rand() * 10)]; if (this.coins < TOWERS[k].cost) return; a.k = k; let b = null, bs = 0; for (let i = 0; i < 14; i++) { const p = { x: 80 + Math.floor(this.rand() * 28) * 40, y: 80 + Math.floor(this.rand() * 14) * 40 }; let s = 0; this.map.paths.forEach((l, j) => { if (this.wave + 1 >= this.opens[j]) for (let q = 0; q < l.length; q += 3) if (dist(p, l[q]) < (TOWERS[k].R || 100)) s++; }); if (s > bs && !this.why(p)) { bs = s; b = p; } } // likes covering a lot of road
     if (b) { a.cx = b.x; a.cy = b.y; this.place(a); }
   }
   // --- waves ---
   next() {
-    this.wave++; if (OPENS.includes(this.wave)) this.key = String(this.wave); this.gap = this.wave === 1 ? 26 : 17; const w = this.wave - 1, n = Math.max(1, this.P.size), h = this.humans(), [, mix, boss] = WAVES[w], kinds = mix.split(' '); this.turn++; this.build = h.length ? h[this.turn % h.length].id : null; const b = this.P.get(this.build); if (b) { b.cx = clamp(b.cx, 80, W - 80); this.say(`${b.p.name} is the builder!` + (this.wave > 1 && OPENS.includes(this.wave) ? ' A new road has opened!' : ''), 5); }
-    const count = Math.round((8 + w * 2.4) * (.55 + .36 * n) * TUNE.count * (boss ? .7 : 1)); this.queue = Array.from({ length: Math.min(90, count) }, (_, i) => kinds[i < 3 ? i % kinds.length : Math.floor(this.rand() * kinds.length)]); if (boss) this.queue.splice(Math.floor(this.queue.length / 2), 0, 'boss:' + boss); this.every = (17 + w) / this.queue.length; this.sp = 0;
+    this.wave++; if (this.opens.includes(this.wave)) this.key = String(this.wave); this.gap = this.wave === 1 ? 26 : this.wave === MAIN + 1 ? 50 : 17; const w = this.wave - 1, n = Math.max(1, this.P.size), h = this.humans(), [, mix, boss] = WAVES[w], kinds = mix.split(' '); this.turn++; this.build = h.length ? h[this.turn % h.length].id : null; const b = this.P.get(this.build); if (b) { b.cx = clamp(b.cx, 80, W - 80); this.say(`${b.p.name} is the builder!` + (this.wave > 1 && this.wave !== MAIN + 1 && this.opens.includes(this.wave) ? ' A new road has opened!' : ''), 5); }
+    const count = Math.round((8 + w * 2.4) * (.55 + .36 * n) * TUNE.count * (boss ? .7 : 1)); this.queue = Array.from({ length: Math.min(90, count) }, (_, i) => kinds[i < 3 ? i % kinds.length : Math.floor(this.rand() * kinds.length)]); if (boss) boss.split(' ').forEach((b, i, l) => this.queue.splice(Math.floor(this.queue.length * (i + 1) / (l.length + 1)), 0, 'boss:' + b)); this.every = (17 + w) / this.queue.length; this.sp = 0;
   }
+  bonus() { // a fresh track: every tower is sold for what it cost, so the builder starts again with a full purse
+    for (const t of this.tow) this.coins += t.spent; this.tow = []; this.shots = []; this.items = []; this.dead = []; this.tree = 20; this.map = BONUS; this.show = 5; for (const f of [523, 659, 784, 1047]) this.e.push(['n', f, 0, 0]); this.next();
+  }
+  banner() { return this.show > 0 ? { id: 'bonus', big: 'BOOOONUS LEVEL!', sub: 'Tree saved! New icy track, and all your coins back', t: Math.ceil(this.show), who: [] } : null; }
   spawn(kind, at) {
-    const boss = kind.startsWith('boss:'), k = boss ? kind.slice(5) : kind, F = FOE[k] || { s: 'grump', hp: 1, sp: 40, z: 150, c: 40 }, w = this.wave - 1, n = Math.max(1, this.P.size), j = at ? at.road : Math.floor(this.rand() * OPENS.filter(q => this.wave >= q).length), s = at ? Math.max(0, at.way + this.r(-35, 25)) : 0, g = this.along(j, s), m = (1 + w * .3 + w * w * .035) * TUNE.hp;
-    const hp = boss ? (28 + w * 22) * (.5 + .5 * n) * TUNE.boss : F.hp * m; this.foes.push({ id: this.nid++, k, s: F.s, boss, road: j, way: s, lane: boss ? 0 : this.r(-17, 17), x: at && F.fly ? at.x + this.r(-60, 60) : g.x, y: at && F.fly ? at.y + this.r(-60, 60) : g.y, vx: 0, vy: 0, hp, top: hp, sp: boss ? 36 : F.sp * this.r(.92, 1.08) * (1 + w * .012), z: boss ? 150 : F.z, arm: (F.arm || 0) * (1 + w * .08), c: boss ? 40 : F.c, fly: !!F.fly, hurt: boss ? 6 : F.hurt || 1, slow: 0, walk: this.r(0, 4), cd: 3, orb: 0, flash: 0, fuse: 0 });
+    const boss = kind.startsWith('boss:'), k = boss ? kind.slice(5) : kind, F = FOE[k] || { s: 'grump', hp: 1, sp: 40, z: 150, c: 40 }, w = this.wave - 1, n = Math.max(1, this.P.size), j = at ? at.road : Math.floor(this.rand() * this.opens.filter(q => this.wave >= q).length), s = at ? Math.max(0, at.way + this.r(-35, 25)) : 0, g = this.along(j, s), m = (1 + w * .3 + w * w * .035) * TUNE.hp * (this.extra ? TUNE.bonus : 1);
+    const hp = boss ? (28 + w * 22) * (.5 + .5 * n) * TUNE.boss * (this.extra ? TUNE.bonus : 1) : F.hp * m; this.foes.push({ id: this.nid++, k, s: F.s, boss, road: j, way: s, lane: boss ? 0 : this.r(-17, 17), x: at && F.fly ? at.x + this.r(-60, 60) : g.x, y: at && F.fly ? at.y + this.r(-60, 60) : g.y, vx: 0, vy: 0, hp, top: hp, sp: (boss ? 36 : F.sp * this.r(.92, 1.08) * (1 + w * .012)) * (this.map.ice || 1), z: boss ? 150 : F.z, arm: (F.arm || 0) * (1 + w * .08), c: boss ? 40 : F.c, fly: !!F.fly, hurt: boss ? 6 : F.hurt || 1, slow: 0, walk: this.r(0, 4), cd: 3, orb: 0, flash: 0, fuse: 0 });
   }
   wound(f, d, pierce) {
     if (f.hp <= 0) return; f.hp -= pierce || !f.arm ? d : Math.max(d * .25, d - f.arm); f.flash = .1; if (f.hp > 0) return;
@@ -84,12 +95,13 @@ export class SaveTheTree extends Base {
   }
   boom(x, y, R, stun) { this.e.push(['N', x, y, R]); for (const t of this.tow) if (dist(t, { x, y }) < R) t.stun = Math.max(t.stun, stun); for (const a of this.all()) if (!this.building(a) && a.safe <= 0 && dist(a, { x, y }) < R) { a.stun = 1.3; a.safe = 2.6; } }
   step(dt) {
+    if (this.show > 0) { this.show -= dt; return; }
     this.clock += dt; this.noteT -= dt; this.shake = Math.max(0, this.shake - dt); if (!this.P.has(this.build)) this.build = this.humans()[0]?.id ?? null; if (this.build === null) this.auto(dt);
-    if (this.gap > 0) { this.gap -= dt; if (this.gap <= 0) this.say(`Wave ${this.wave}: ${WAVES[this.wave - 1][0]}`, 4); } else if (this.queue.length && (this.sp -= dt) <= 0 && this.foes.length < 55) { this.sp = this.every * this.r(.6, 1.4); this.spawn(this.queue.shift()); }
+    if (this.gap > 0) { this.gap -= dt; if (this.gap <= 0) this.say(`${this.label()}: ${WAVES[this.wave - 1][0]}`, 4); } else if (this.queue.length && (this.sp -= dt) <= 0 && this.foes.length < 55) { this.sp = this.every * this.r(.6, 1.4); this.spawn(this.queue.shift()); }
     for (const f of this.foes) this.walk(f, dt); for (const t of this.tow) this.fire(t, dt); for (const a of this.all()) this.fighter(a, dt); this.fly(dt);
     this.foes = this.foes.filter(f => f.hp > 0); this.items = this.items.filter(i => (i.t -= dt) > 0); this.dead = this.dead.filter(d => (d.t += dt) < .4);
     if (this.tree <= 0) { this.tree = 0; this.done = true; return; }
-    if (this.gap <= 0 && !this.queue.length && !this.foes.length) { if (this.wave >= WAVES.length) { this.won = true; this.done = true; return; } for (const i of this.items) this.coins += i.v; this.items = this.items.filter(i => i.cookie); let shop = 0; for (const t of this.tow) if (TOWERS[t.k].s === 'tshop') { shop += 9 * t.lv; this.ev('G', t.x, t.y, 0); } this.coins += 12 + this.wave * 2 + shop; this.next(); }
+    if (this.gap <= 0 && !this.queue.length && !this.foes.length) { if (this.wave >= WAVES.length) { this.won = true; this.done = true; return; } for (const i of this.items) this.coins += i.v; this.items = this.items.filter(i => i.cookie); let shop = 0; for (const t of this.tow) if (TOWERS[t.k].s === 'tshop') { shop += 9 * t.lv; this.ev('G', t.x, t.y, 0); } this.coins += 12 + this.wave * 2 + shop; if (this.wave === MAIN) this.bonus(); else this.next(); }
   }
   walk(f, dt) {
     f.slow = Math.max(0, f.slow - dt); f.flash = Math.max(0, f.flash - dt); f.cd -= dt; let sp = f.sp * (f.slow > 0 ? (f.boss ? .75 : .5) : 1);
@@ -134,23 +146,27 @@ export class SaveTheTree extends Base {
     if (near) { t = near; k = -1; } else if (c && dist(c, a) < 330) t = c; else if (f && dist(f, a) > 210) t = f; else if (!f) t = c || { x: 980, y: 260 + a.slot * 25 }; const d = t ? dist(t, a) || 1 : 1; a.in.mx = t && d > 14 ? (t.x - a.x) / d * k : 0; a.in.my = t && d > 14 ? (t.y - a.y) / d * k : 0; a.in.ax = a.in.ay = 0;
   }
   // --- what everyone sees ---
-  team() { const n = this.won ? WAVES.length : this.wave - 1; return { score: n, text: this.won ? `The tree is safe! ${this.kills} enemies seen off` : `You held out for ${n} of ${WAVES.length} waves. ${this.kills} enemies seen off`, unit: `of ${WAVES.length} waves` }; }
+  team() {
+    const n = this.won ? WAVES.length : this.wave - 1, x = n - MAIN, k = `${this.kills} enemies seen off`;
+    return { score: n, text: this.won ? `The tree is safe, and you beat the bonus level! ${k}` : this.extra ? `You saved the tree, then beat ${x} of ${EXTRA} bonus waves! ${k}` : `You held out for ${n} of ${MAIN} waves. ${k}`, unit: 'waves' };
+  }
   left() { return this.gap > 0 ? this.gap : null; }
-  msg() { return this.noteT > 0 ? this.note : this.gap > 0 ? `Next, wave ${this.wave} of ${WAVES.length}: ${WAVES[this.wave - 1][0]}` : `Wave ${this.wave} of ${WAVES.length}`; }
+  label() { return this.extra ? `Bonus wave ${this.wave - MAIN}` : `Wave ${this.wave}`; }
+  msg() { if (this.noteT > 0) return this.note; const l = `${this.label()} of ${this.extra ? EXTRA : MAIN}`; return this.gap > 0 ? `Next, ${l[0].toLowerCase() + l.slice(1)}: ${WAVES[this.wave - 1][0]}` : l; }
   hud() { const b = this.P.get(this.build); return [[`Coins ${this.coins}`, '', 3], ...(b ? [[`Builder: ${b.p.name}`, '', b.slot]] : [])]; }
   pad(id) {
     const a = this.P.get(id); if (!this.building(a)) return { type: 'twin', a: 'MOVE', b: 'AIM (or let it auto-throw)' };
     const p = this.spot(a), t = this.under(p), T = TOWERS[t ? t.k : a.k], why = t ? '' : this.why(p), cost = t ? up(t) : T.cost, full = t && t.lv >= MAXLV;
     return { type: 'build', coins: this.coins, name: t ? `${T.n}, level ${t.lv}` : T.n, d: T.d, cost: full ? '' : cost, go: this.gap > 1.5, act: full ? 'TOP LEVEL' : why || (this.coins < cost ? `NEED ${cost - this.coins} MORE` : t ? 'UPGRADE' : 'BUILD'), ok: !full && !why && this.coins >= cost, sell: t ? Math.round(t.spent * .7) : 0 };
   }
-  scene() { const o = [['r', 0, 0, W, H, '#5f80a8']]; for (const [x, y, r] of [[180, 140, 130], [560, 90, 90], [980, 190, 150], [330, 480, 160], [760, 530, 120], [1150, 520, 110]]) o.push(['c', x, y, r, '#6787af']); for (let i = 0; i < 70; i++) o.push(['c', i * 397 % W, i * 211 % H, 2 + i % 3, '#7f9dc2']);
-    o.push(['c', GOAL.x, GOAL.y, 118, '#7391b8'], ['c', GOAL.x, GOAL.y, 100, '#86a3c8']); for (const [w, c, dy] of [[74, '#46648c', 5], [66, '#c9b799', 0], [50, '#d8c8ab', 0]]) this.map.roads.forEach((l, j) => { if (this.wave < OPENS[j]) return; for (let i = 1; i < l.length; i++) { const [a, b] = l[i - 1], [e, d] = l[i]; o.push(['r', Math.min(a, e) - w / 2, Math.min(b, d) - w / 2 + dy, Math.abs(a - e) + w, Math.abs(b - d) + w, c]); } }); // the ground is one picture, so a detailed road costs nothing to draw
-    for (const [x, y] of this.map.pines) o.push(['c', x, y + 22, 34, '#4d6c94'], ['spr', 'tree', 0, x, y - 6, 92]); return o; }
+  scene() { const G = this.map.ground || ['#5f80a8', '#6787af', '#7f9dc2', '#7391b8', '#86a3c8'], Q = this.map.road || ['#46648c', '#c9b799', '#d8c8ab'], o = [['r', 0, 0, W, H, G[0]]]; for (const [x, y, r] of [[180, 140, 130], [560, 90, 90], [980, 190, 150], [330, 480, 160], [760, 530, 120], [1150, 520, 110]]) o.push(['c', x, y, r, G[1]]); for (let i = 0; i < 70; i++) o.push(['c', i * 397 % W, i * 211 % H, 2 + i % 3, G[2]]);
+    o.push(['c', GOAL.x, GOAL.y, 118, G[3]], ['c', GOAL.x, GOAL.y, 100, G[4]]); for (const [w, c, dy] of [[74, Q[0], 5], [66, Q[1], 0], [50, Q[2], 0]]) this.map.roads.forEach((l, j) => { if (this.wave < this.opens[j]) return; for (let i = 1; i < l.length; i++) { const [a, b] = l[i - 1], [e, d] = l[i]; o.push(['r', Math.min(a, e) - w / 2, Math.min(b, d) - w / 2 + dy, Math.abs(a - e) + w, Math.abs(b - d) + w, c]); } }); // the ground is one picture, so a detailed road costs nothing to draw
+    for (const [x, y] of this.map.pines) o.push(['c', x, y + 22, 34, this.map.ground ? G[0] : '#4d6c94'], ['spr', 'tree', 0, x, y - 6, 92]); return o; }
   orbs() { return this.tow.filter(t => TOWERS[t.k].s === 'tspin' && t.stun <= 0).map(t => [t.id, 2 + t.lv, Math.round(this.reach(t) * .85), t.id % 12, Math.round(this.clock * SPIN * 100) / 100, SPIN]); }
   rings() { const a = this.P.get(this.build); if (!a || !this.building(a)) return []; const p = this.spot(a), t = this.under(p), R = t ? this.reach(t) : TOWERS[a.k].R; return R ? [[p.x, p.y, R]] : []; }
   objs() {
     const o = [], b = this.P.get(this.build), on = b && this.building(b);
-    if (this.gap > 0) { let n = 0; this.map.paths.forEach((l, j) => { if (this.wave < OPENS[j]) return; const t = this.clock * 1.4, d = Math.floor(t); for (let k = 0; k * 90 < l.length * 10 - 130 && n < 36; k++, n++) { const p = this.along(j, (k + t - d) * 90); o.push([3000 + j * 200 + ((k - d) % 150 + 150) % 150, S.step, p.x, p.y, p.a, 26, 0]); } }); } // arrows running along the road
+    if (this.gap > 0) { let n = 0; this.map.paths.forEach((l, j) => { if (this.wave < this.opens[j]) return; const t = this.clock * 1.4, d = Math.floor(t); for (let k = 0; k * 90 < l.length * 10 - 130 && n < 36; k++, n++) { const p = this.along(j, (k + t - d) * 90); o.push([3000 + j * 200 + ((k - d) % 150 + 150) % 150, S.step, p.x, p.y, p.a, 26, 0]); } }); } // arrows running along the road
     if (on) { const p = this.spot(b), t = this.under(p); o.push([5, t || !this.why(p) ? S.tileok : S.tilebad, p.x, p.y, 0, 88 + Math.sin(this.clock * 6) * 4, 0]); }
     for (const i of this.items) if (i.t > 2.5 || Math.floor(i.t * 6) % 2) o.push([i.id, i.cookie ? S.cookie : S.coin, i.x, i.y - Math.abs(Math.sin(i.t * 4)) * 5, 0, i.cookie ? 40 : 24 + Math.min(16, i.v * 2), 0]);
     for (const t of this.tow) { const T = TOWERS[t.k], pop = t.age < .35 ? .3 + 1.1 * Math.sin(Math.min(1, t.age / .35) * 2.2) * .9 : 1, z = (74 + t.lv * 4) * pop * (t.kick > 0 ? 1.08 : 1 + Math.sin(this.clock * 3 + t.id) * .015); o.push([t.id, S[T.s], t.x - (t.kick > .1 ? t.face * 5 : 0), t.y - 6, t.stun > 0 ? Math.sin(this.clock * 9) * .22 : 0, z * t.face, 0, 0, undefined, t.kick > 0 ? 1 : 0]); if (t.lv > 1) o.push([t.id + .5, S.pips, t.x, t.y + 32, 0, 40, 0, 0, undefined, t.lv - 2]); }
@@ -163,4 +179,4 @@ export class SaveTheTree extends Base {
     return o;
   }
 }
-export default { id: 'tower', rec: 'tower2', name: 'Save the Tree', how: 'One person builds: steer the cursor on the TV and put towers anywhere beside the road. Everyone else fights and grabs coins. The builder changes every wave.', coop: true, bots: 3, min: 1, est: 480, cls: SaveTheTree };
+export default { id: 'tower', rec: 'tower2', name: 'Save the Tree', how: 'One person builds: steer the cursor on the TV and put towers anywhere beside the road. Everyone else fights and grabs coins. The builder changes every wave. Survive all 12 for a bonus level.', coop: true, bots: 3, min: 1, est: 480, cls: SaveTheTree };
