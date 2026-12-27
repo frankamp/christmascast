@@ -66,6 +66,6 @@ There are no passwords and no encryption, so run it on a home network you trust.
 
 The laptop runs the simulation at 30 steps a second and sends small position updates. The Chromecast draws them itself, so no video is streamed. It loads the page through [DashCast](https://github.com/stestagg/dashcast), a public Cast receiver, so there is no developer account to set up. That also means launching depends on DashCast staying online.
 
-On an older Chromecast, sprites are cheap but getting pixels to the screen is not. One opaque WebGL canvas at half size, with nothing layered on top, beat every other approach we measured.
+On an older Chromecast, sprites are cheap but getting pixels to the screen is not. One opaque WebGL canvas at half size, with nothing layered on top, beat every other approach we measured. Its processor is slow too, so the laptop works out the whole picture (`picture.js`) and sends it as plain numbers that the Chromecast's graphics chip reads directly.
 
 A game is a class in `games/` with no networking in it: see `games/base.js` and `games/tanks.js`. Run the tests with `npm test`.

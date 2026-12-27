@@ -1,0 +1,69 @@
+// Works out the whole picture on the laptop, so the TV has almost nothing to do.
+// The Chromecast's processor is the slowest part of the system: unpacking JSON and placing sprites took it 23 ms of a
+// 33 ms frame. So the laptop picks the atlas cells, matches every object with where it was a moment ago, and turns health
+// bars, name tags, circling baubles, lightning, rings and sparks into plain quads. The message is laid out exactly as the
+// TV's graphics chip reads it: the TV passes the bytes on as a tiny image, and the chip does the in-between motion by itself.
+//
+// Header, 32 bytes: uint32 kind (1), uint32 from ms, uint32 to ms, float32 camera from, float32 camera to, uint16 quads, uint16 rings, uint16 sparks
+// Quad, 24 bytes:   int16 x0 y0 x1 y1 (16ths), int16 width height (16ths), int16 angle0 angle1 (5000ths), uint16 u v (half texels), int8 cell width, cell height, opacity0, opacity1 (127ths)
+// Ring or spark, 20 bytes: int16 x y (16ths), radius0 radius1 (16ths), size0 size1 (16ths), cos sin (32767ths), opacity0 opacity1 (32767ths). Rings use only place, radius and opacity.
+// Padded to whole rows of 256 bytes, because the chip reads everything after the header as an image 64 pixels wide.
+// A negative opacity adds light instead of covering what is behind.
+import fs from 'node:fs';
+import vm from 'node:vm';
+export const HEAD = 32, QUAD = 24, WAVE = 20, ROW = 256, MAXQ = 3000, MAXW = 200;
+const SOLID = ['#1b2433', '#35c24a', '#fff'], LIFE = { k: [.26, 24, 26], N: [.38], L: [.23], f: [.09, 20, 20], h: [.22, 50, 20], x: [.6, 50, 150], g: [.26, 40, 60], G: [.45, 60, 130] };
+
+// Where each sprite sits in the TV's atlas: [first cell, one per colour, animation frames]. The TV paints from this same list.
+export function layout(names) {
+  const box = vm.createContext({}); for (const f of ['./public/sprites.js', './candidates/sprites.js']) { let src; try { src = fs.readFileSync(new URL(f, import.meta.url), 'utf8'); } catch (e) { if (e.code === 'ENOENT') continue; throw e; } vm.runInContext(src, box); }
+  let at = 0; const cells = [...names, ...SOLID].map(n => { const p = n[0] === '#' ? {} : box.PAINT[n]; if (!p) throw new Error('no sprite called ' + n); const c = [at, p.per || 0, p.frames || 1]; at += (p.per || 1) * c[2]; return c; });
+  if (at > 480) throw new Error('the sprite atlas is full'); return { names: [...names, ...SOLID], cells };
+}
+
+export class Picture {
+  constructor(names, rand = Math.random) {
+    this.cells = layout(names).cells; this.rand = rand; this.glow = names.indexOf('glow'); this.orb = names.indexOf('orb');
+    this.white = this.cells.length - 1; this.green = this.white - 1; this.dark = this.white - 2;
+    this.ab = new ArrayBuffer(HEAD + MAXQ * QUAD + 2 * MAXW * WAVE + ROW); this.dv = new DataView(this.ab); this.i16 = new Int16Array(this.ab); this.u16 = new Uint16Array(this.ab); this.i8 = new Int8Array(this.ab);
+    this.clear(0);
+  }
+  clear(t) { this.was = new Map(); this.fx = []; this.t = t; this.c = null; } // a new background: nothing carries over
+  quad(x0, y0, x1, y1, w, h, a0, a1, u, v, uw, vh, o0, o1) {
+    if (this.n >= MAXQ) return; const b = HEAD + this.n++ * QUAD, i = b >> 1, I = this.i16, k = z => Math.max(-32767, Math.min(32767, Math.round(z * 16)));
+    I[i] = k(x0); I[i + 1] = k(y0); I[i + 2] = k(x1); I[i + 3] = k(y1); I[i + 4] = k(w); I[i + 5] = k(h); I[i + 6] = Math.round(a0 * 5000); I[i + 7] = Math.round(a1 * 5000);
+    this.u16[i + 8] = Math.round(u * 2); this.u16[i + 9] = Math.round(v * 2); const B = this.i8; B[b + 20] = uw; B[b + 21] = vh; B[b + 22] = Math.round(o0 * 127); B[b + 23] = Math.round(o1 * 127);
+  }
+  spr(k, slot, frame, x0, y0, x1, y1, size, a0, a1, o0, o1 = o0) { const [at, per, fr] = this.cells[k], n = at + (per ? slot % per : 0) * fr + (fr > 1 ? (Math.floor(frame) % fr + fr) % fr : 0); this.quad(x0, y0, x1, y1, size, Math.abs(size), a0, a1, n % 32 * 64 + .5, Math.floor(n / 32) * 64 + .5, 63, 63, o0, o1); }
+  solid(k, x0, y0, x1, y1, w, h, a, o0, o1 = o0) { const n = this.cells[k][0]; this.quad(x0, y0, x1, y1, w, h, a, a, n % 32 * 64 + 8, Math.floor(n / 32) * 64 + 8, 40, 40, o0, o1); }
+  // lightning: a jagged line, re-rolled every time, drawn as a wide glow with a bright core
+  bolt(x0, y0, x1, y1, o0, o1) {
+    const n = Math.max(2, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 38)); let px = x0, py = y0;
+    for (let i = 1; i <= n; i++) { const j = i < n ? 22 : 0, x = x0 + (x1 - x0) * i / n + (this.rand() - .5) * j, y = y0 + (y1 - y0) * i / n + (this.rand() - .5) * j, d = Math.hypot(x - px, y - py) + 3, a = Math.atan2(y - py, x - px), X = (x + px) / 2, Y = (y + py) / 2;
+      this.solid(this.white, X, Y, X, Y, d, 18, a, -o0 * .4, -o1 * .4); this.solid(this.white, X, Y, X, Y, d, 7, a, o0, o1); px = x; py = y; }
+    if (this.glow >= 0) this.spr(this.glow, 0, 0, x1, y1, x1, y1, 90, 0, 0, -o0 * .7, -o1 * .7);
+  }
+  event(e, t) { if (LIFE[e[0]] && this.fx.length < 40) this.fx.push({ k: e[0], x: e[1], y: e[2], r: e[3], t }); }
+  // Everything that changed since the last call, as one message. t is the game clock in seconds.
+  frame(g, t, events) {
+    const t0 = this.t, was = this.was, now = new Map(), own = new Map(), cam = g.cam(), c0 = this.c ?? cam, list = g.objs(); this.n = 0; for (const e of events) this.event(e, t0);
+    for (const [id, k, x, y, ang, size, slot, name, bar, frame] of list) {
+      const key = k * 1e8 + id, a1 = Math.atan2(Math.sin(ang), Math.cos(ang)); let p = was.get(key); if (!p || Math.abs(p[0] - x) + Math.abs(p[1] - y) > 110) p = [x, y, a1]; // too far to slide: it jumped
+      const d = a1 - p[2], a0 = a1 - Math.atan2(Math.sin(d), Math.cos(d)), s = Math.abs(size), at = [x, y, a1, p[0], p[1]]; now.set(key, at); own.set(id, at);
+      this.spr(k, Math.max(0, slot), frame || 0, p[0], p[1], x, y, size, a0, a1, slot === -1 ? -.55 : 1);
+      if (bar >= 0) { const q = s * .6, m = -21 + 21 * bar; this.solid(this.dark, p[0], p[1] + q, x, y + q, 46, 10, 0, 1); this.solid(this.green, p[0] + m, p[1] + q, x + m, y + q, 42 * bar, 6, 0, 1); }
+      if (name) this.quad(p[0], p[1] - s * .5 - 9, x, y - s * .5 - 9, 168, 40, 0, 0, slot * 84, 960, 84, 20, 1, 1);
+    }
+    for (const [id, n, R, slot, ang, spin] of g.orbs()) { const p = own.get(id); if (!p) continue; const back = ang - spin * (t - t0);
+      for (let j = 0; j < n; j++) { const h = j * 6.283 / n, put = (k, s, lag, size, o) => this.spr(k, s, 0, p[3] + Math.cos(back + h - lag) * R, p[4] + Math.sin(back + h - lag) * R, p[0] + Math.cos(ang + h - lag) * R, p[1] + Math.sin(ang + h - lag) * R, size, 0, 0, o); put(this.glow, 0, .2, 38, -.4); put(this.glow, 0, 0, 52, -.6); put(this.orb, slot, 0, 36, 1); } }
+    const rings = [], sparks = []; for (const [x, y, R] of g.rings()) rings.push([x, y, R, R, 0, 0, 0, 0, .4, .4]);
+    this.fx = this.fx.filter(v => { const L = LIFE[v.k], a = Math.max(0, (t0 - v.t) / L[0]), b = Math.min(1, (t - v.t) / L[0]); if (a >= 1) return false;
+      if (v.k === 'N') { const R = q => v.r * (.35 + .65 * Math.sqrt(q)); rings.push([v.x, v.y, R(a), R(b), 0, 0, 0, 0, 1 - a, 1 - b]); }
+      else if (v.k === 'L') { const p = v.x; for (let w = 0; w + 3 < p.length; w += 2) this.bolt(p[w], p[w + 1], p[w + 2], p[w + 3], 1 - a, 1 - b); }
+      else { const R = q => (L[1] + L[2] * q) * .6, z = q => 14 * (1 - q) + 3; sparks.push([v.x, v.y, R(a), R(b), z(a), z(b), Math.cos(v.x), Math.sin(v.x), (1 - a) * .8, (1 - b) * .8]); } return true; });
+    const waves = [...rings.slice(0, MAXW), ...sparks.slice(0, MAXW)], from = HEAD + this.n * QUAD, I = this.i16; let i = from >> 1; const k = z => Math.max(-32767, Math.min(32767, Math.round(z)));
+    for (const w of waves) for (let j = 0; j < 10; j++) I[i++] = k(w[j] * (j < 6 ? 16 : 32767));
+    const D = this.dv; D.setUint32(0, 1, true); D.setUint32(4, Math.round(t0 * 1000), true); D.setUint32(8, Math.round(t * 1000), true); D.setFloat32(12, c0, true); D.setFloat32(16, cam, true); D.setUint16(20, this.n, true); D.setUint16(22, Math.min(MAXW, rings.length), true); D.setUint16(24, Math.min(MAXW, sparks.length), true);
+    this.was = now; this.t = t; this.c = cam; const end = from + waves.length * WAVE; return Buffer.from(this.ab.slice(0, HEAD + Math.ceil((end - HEAD) / ROW) * ROW));
+  }
+}

@@ -5,6 +5,7 @@ import readline from 'node:readline';
 import { WebSocketServer } from 'ws';
 import QRCode from 'qrcode';
 import { Room, OPTIONS, SPR } from './room.js';
+import { layout } from './picture.js';
 import { discover, cast } from './cast.js';
 
 const PORT = Number(process.env.PORT || 3000), DEV = !!process.env.DEV;
@@ -18,8 +19,8 @@ let saved = {}; try { saved = JSON.parse(fs.readFileSync(scores, 'utf8')); } cat
 const store = saved.players || {}, ratings = saved.ratings || {}, records = saved.records || {};
 const save = () => { fs.mkdirSync(dir, { recursive: true }); const tmp = new URL('scores.tmp', dir); fs.writeFileSync(tmp, JSON.stringify({ players: store, ratings, records }, null, 1)); fs.renameSync(tmp, scores); };
 
-const tvs = new Set(); let stats = null;
-const toTv = s => { for (const w of tvs) if (w.readyState === 1 && (w.bufferedAmount < 65536 || !s.startsWith('{"k":"s"'))) w.send(s); };
+const ATLAS = layout(SPR), tvs = new Set(); let stats = null;
+const toTv = s => { for (const w of tvs) if (w.readyState === 1 && (w.bufferedAmount < 24576 || typeof s === 'string')) w.send(s); };
 const room = new Room({ store, ratings, records, save, tv: toTv });
 
 const PAGES = { '/': ['public/phone.html', 'text/html'], '/tv': ['public/tv.html', 'text/html'], '/sprites.js': ['public/sprites.js', 'text/javascript'], '/candidates.js': ['candidates/sprites.js', 'text/javascript'], '/lab': ['lab/render/index.html', 'text/html'] };
@@ -40,7 +41,7 @@ const num = v => Number.isFinite(+v) ? Math.max(-1, Math.min(1, +v)) : 0, name =
 new WebSocketServer({ server, maxPayload: 8192 }).on('connection', (ws, req) => {
   ws._socket.setNoDelay(true); ws.on('error', () => {});
   if (req.url === '/tv') {
-    tvs.add(ws); console.log('TV connected:', req.socket.remoteAddress); ws.send(JSON.stringify({ k: 'hi', build, joinUrl, options: OPTIONS, spr: SPR })); room.tvJoined();
+    tvs.add(ws); console.log('TV connected:', req.socket.remoteAddress); ws.send(JSON.stringify({ k: 'hi', build, joinUrl, options: OPTIONS, ...ATLAS })); room.tvJoined();
     ws.on('message', d => { try { const m = JSON.parse(d); if (m.k === 'ping') ws.send(JSON.stringify({ k: 'pong', t: m.t })); if (m.k === 'stats') stats = m; } catch {} });
     return ws.on('close', () => tvs.delete(ws));
   }
@@ -55,7 +56,8 @@ new WebSocketServer({ server, maxPayload: 8192 }).on('connection', (ws, req) => 
   });
   ws.on('close', () => { if (p && p.ws === ws) { p.ws = null; room.drop(p); } });
 });
-let last = performance.now(); setInterval(() => { const n = performance.now(); room.step(Math.min(.1, (n - last) / 1000)); last = n; }, 1000 / 30);
+// A plain setInterval drifts to 29.7 a second, which the TV shows as an extra stumble every few seconds.
+let last = performance.now(), due = last; (function tick() { const n = performance.now(); room.step(Math.min(.1, (n - last) / 1000)); last = n; due = Math.max(due + 1000 / 30, n - 100); setTimeout(tick, Math.max(0, due - performance.now())); })();
 
 async function tvMenu() {
   const want = process.env.CAST || process.argv.slice(2).filter(a => a !== '--cast').join(' '), go = d => cast(d, joinUrl + 'tv').catch(e => console.log('That did not work:', e.message));

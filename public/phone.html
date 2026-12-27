@@ -46,7 +46,9 @@ function menu(){const m=$('menu'),b=(x,v)=>btn(R.you.sw===v?'go on':'',x+(R.you.
 // --- controllers ---
 let padUp=null; // refreshes the builder's screen in place, so a thumb on the stick is never interrupted
 const act=o=>send({k:'act',...o});
-function input(force){const s=JSON.stringify(V),idle=!V.mx&&!V.my&&!V.ax&&!V.ay&&!V.f;if(!force&&s===was&&idle)return;was=s;send({k:'in',v:V});}
+// Steps of 1/64 are finer than a thumb. A stick held still sends only a reminder twice a second, which keeps the Wi-Fi clear for the TV.
+let same=0;
+function input(force){const v={f:V.f};for(const k of ['mx','my','ax','ay'])v[k]=Math.round(V[k]*64)/64;const s=JSON.stringify(v),idle=!v.mx&&!v.my&&!v.ax&&!v.ay&&!v.f;if(!force&&s===was&&(idle||++same<15))return;was=s;same=0;send({k:'in',v});}
 setInterval(()=>{if(R&&R.phase==='play'&&pad&&['stick','twin','hold','duo','build'].includes(pad.type)){keysToV();input();}},33);
 function zone(x,w,on,move,off){const d=el('div','half');d.style.left=x;d.style.width=w;let id=null;d.onpointerdown=e=>{e.preventDefault();if(id!==null)return;id=e.pointerId;try{d.setPointerCapture(id);}catch{}on(e,d);};d.onpointermove=e=>{if(e.pointerId===id&&move)move(e,d);};d.onpointerup=d.onpointercancel=e=>{if(e.pointerId===id){id=null;off&&off(d);}};return d;}
 function stick(x,w,label,a,b){let o=null,B=el('div','b'),K=el('div','k');K.style.background=COL[slot];

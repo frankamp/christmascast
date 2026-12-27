@@ -46,7 +46,7 @@ const W_ = { // weapon numbers by level
 };
 // Difficulty in one place: enemy health growth per room (late growth is steeper for big teams, whose upgrades feed each other), boss health, how much bosses summon, crowd size.
 export const TUNE = { grow: .3, late: .032, lateEach: .0065, bossBase: 30, bossGrow: 20, bossLate: .4, summon: 1, crowd: 1, xp: .5 };
-const SPIN = 2.6; // orbit speed: the TV draws the circling baubles itself, from the same clock
+const SPIN = 2.6; // orbit speed: picture.js draws the circling baubles from the same clock
 
 export class ChristmasSurvivors extends Base {
   setup() { this.room = 0; this.lv = 1; this.xp = 0; this.kills = 0; this.note = ''; this.noteT = 0; this.clock = 0; this.pick = null; this.shots = []; this.foes = []; this.gems = []; this.items = []; this.fires = []; this.pops = 0; }
