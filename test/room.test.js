@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GAMES } from '../games/index.js';
-import { W, H } from '../games/base.js';
+import fs from 'node:fs';
+import { W, H, SPR } from '../games/base.js';
+import { Nav, hits } from '../games/nav.js';
 import { Room, OPTIONS } from '../room.js';
 const has = id => GAMES.some(g => g.id === id), skip = GAMES.length < 3 && 'needs candidates/';
 const DT = 1 / 30, rng = (s = 11) => () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -25,6 +27,8 @@ for (const g of GAMES) for (const n of [g.min, 3, 12]) test(`${g.id} with ${n} f
   let most = 0; for (const s of tv) { const m = JSON.parse(s); if (m.k !== 's') continue; most = Math.max(most, m.o.length); for (const o of m.o) assert(o.slice(0, 7).every(Number.isFinite) && o[2] > -200 && o[2] < W + 200 && o[3] > -200 && o[3] < H + 200, JSON.stringify(o)); }
   console.log(g.id, 'players', n, 'secs', Math.round(secs), 'max objects', most);
 });
+test('every sprite a published game uses is in public/sprites.js', { skip: GAMES.some(g => g.candidate) && 'checked without candidates/' }, () => { const src = fs.readFileSync(new URL('../public/sprites.js', import.meta.url), 'utf8'); for (const n of SPR) assert(src.includes(`sprite('${n}'`), n); });
+test('pathfinding walks round walls to the goal', () => { const nav = new Nav([[600, 100, 60, 460]]), goal = { x: 900, y: 330 }, f = nav.field([goal]), a = { x: 400, y: 330 }; let i = 0; for (; i < 600 && Math.hypot(a.x - goal.x, a.y - goal.y) > 10; i++) { const [x, y] = nav.toward(f, a, goal); a.x += x * 5; a.y += y * 5; assert(!hits(a.x, a.y, 12, nav.walls)); } assert(i < 600); });
 test('vote: needs a choice, all locked starts it, changing a vote unlocks', { skip }, () => {
   const { room, ps: [a, b] } = party(2, 1);
   room.message(a, { k: 'ready', on: true }); assert.equal(a.ready, false);

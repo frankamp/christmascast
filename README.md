@@ -31,8 +31,11 @@ To go straight to a TV next time: `npm start -- "Living Room TV"`
 ## Games
 
 - **Snow Tanks:** drive with one thumb, aim and throw with the other. First to 10 wins.
+- **Elf Dungeon** (co-op): four levels with a boss in each. Your weapons fire themselves, so keep moving, collect sugar and pick an upgrade each time the team levels up.
 
-More are being tested. Campaigns, which play a set of games in a row, appear once there are at least three.
+Co-op games give no points; the team plays to beat its own best run.
+
+More are being tested. Campaigns, which play a set of scoring games in a row, appear once there are at least three.
 
 ## If something goes wrong
 

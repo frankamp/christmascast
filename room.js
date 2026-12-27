@@ -6,7 +6,7 @@ const POINTS = [10, 7, 5, 4, 3, 2], ELVES = ['Jingle', 'Tinsel', 'Nutmeg', 'Figg
 const RANKED = GAMES.filter(g => !g.coop), many = Math.min(10, RANKED.length);
 export const CAMPAIGNS = RANKED.length < 3 ? [] : [{ id: 'c5', games: Math.min(5, many), per: 1 }, ...(many >= 8 ? [{ id: 'c10', games: many, per: 1 }, { id: 'c10x2', games: many, per: 2 }] : [])];
 const avg = RANKED.reduce((a, g) => a + g.est + 30, 0) / RANKED.length;
-export const OPTIONS = [...GAMES.map(g => ({ id: g.id, name: g.name, how: g.how, min: g.min, coop: !!g.coop, candidate: !!g.candidate })),
+export const OPTIONS = [...GAMES.map(g => ({ id: g.id, name: g.name, how: g.how, min: g.min, coop: !!g.coop, rec: g.rec || g.id, candidate: !!g.candidate })),
   ...CAMPAIGNS.map(c => ({ id: c.id, camp: true, min: 1, name: `Campaign: ${c.games} games`, how: `${c.per} match${c.per > 1 ? 'es' : ''} each, about ${Math.round(c.games * c.per * avg / 300) * 5} min` }))];
 
 export class Room {
@@ -62,7 +62,7 @@ export class Room {
   }
   finish() {
     if (this.meta.coop) { // no points: just the team's result against its best
-      const t = this.game.team(), best = this.records[this.meta.id]; t.record = t.score > 0 && (best === undefined || t.score > best); if (t.record) this.records[this.meta.id] = t.score; t.best = this.records[this.meta.id] || 0;
+      const t = this.game.team(), key = this.meta.rec || this.meta.id, best = this.records[key]; t.record = t.score > 0 && (best === undefined || t.score > best); if (t.record) this.records[key] = t.score; t.best = this.records[key] || 0;
       this.last = this.meta.id; this.result = []; this.coop = t; this.game = null; this.enter('result', 15); return this.save();
     }
     this.coop = null;
@@ -127,7 +127,7 @@ export class Room {
       if (!(this.cache.barAt > this.now - .4)) { const t = g.left(); if (this.put(this.cache, 'bar', { k: 'bar', time: t === null ? null : Math.max(0, Math.ceil(t)), msg: g.msg(), items: g.hud() }, this.tv)) this.cache.barAt = this.now; }
       if (g.ink) { this.tv(JSON.stringify({ k: 'ink', ...g.ink })); g.ink = null; }
       const r = x => Math.round(x * 10) / 10, e = g.e; g.e = [];
-      if (!panel) this.tv(JSON.stringify({ k: 's', t: Math.round(this.now * 1000), c: Math.round(g.cam()), o: g.objs().map(o => [o[0], o[1], r(o[2]), r(o[3]), Math.round(o[4] * 100) / 100, r(o[5]), o[6], o[7] || 0, o[8] === undefined ? -1 : Math.round(o[8] * 100) / 100, ...(o[9] === undefined ? [] : [Math.round(o[9] * 10) / 10])]), e }));
+      if (!panel) this.tv(JSON.stringify({ k: 's', t: Math.round(this.now * 1000), c: Math.round(g.cam()), b: g.orbs(), o: g.objs().map(o => [o[0], o[1], r(o[2]), r(o[3]), Math.round(o[4] * 100) / 100, r(o[5]), o[6], o[7] || 0, o[8] === undefined ? -1 : Math.round(o[8] * 100) / 100, ...(o[9] === undefined ? [] : [Math.round(o[9] * 10) / 10])]), e }));
       else if (e.length) this.tv(JSON.stringify({ k: 'fx', e }));
     }
     for (const p of this.on()) {
