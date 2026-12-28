@@ -30,10 +30,11 @@ export class Base {
   orbs() { return []; }     // [owner id, how many, radius, colour slot, angle, spin, list of sprites to use in turn instead of the bauble]: circling things, placed by picture.js
   rings() { return []; }    // [x, y, radius]: thin circles, for showing a range
   meter() { return null; }  // 0 to 1: a thin progress bar across the whole top of the picture
+  villain() { return null; } // [health from 0 to 1, stages]: a final boss's health, in place of the progress bar
   snowfall() { return 0; }  // flakes drawn over the scene, moved entirely by the graphics chip
   hud() { return this.all().sort((a, b) => b.score - a.score).slice(0, 8).map(a => [a.p.name, a.score, a.slot]); } // names in the top bar
   team() { return null; }   // co-op games: { score, text, unit }
-  banner() { return null; } // giant text over the paused game: { id, big, sub, t, who: [[name, slot, what they chose]] }
+  banner() { return null; } // giant text over the paused game: { id, big, sub, t, who: [[name, slot, what they chose]], live: the fight goes on behind it, high: smaller and near the top }
   left() { return null; }
   msg() { return ''; }
   r(a, b) { return a + this.rand() * (b - a); }

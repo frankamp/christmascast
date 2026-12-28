@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ChristmasSurvivors, UP, FUSE, FAM } from '../games/survivors.js';
+import { ChristmasSurvivors, UP, FUSE, FAM, ROOMS } from '../games/survivors.js';
 import { Picture } from '../picture.js'; import { SPR } from '../games/base.js';
 const rng = (s = 7) => () => (s = (s * 16807) % 2147483647) / 2147483647;
 const team = (n = 1, bot = false) => new ChristmasSurvivors(Array.from({ length: n }, (_, i) => ({ id: i + 1, name: 'P' + i, slot: i, bot })), rng());
@@ -65,3 +65,11 @@ test('two fusions on one weapon both show', () => {
   const g = team(), a = g.all()[0]; g.foes = []; a.w = { orbit: 3, ember: 2, nova: 2, gumdrop: 3 }; for (const z of ['comet', 'halo', 'pops', 'shock']) g.fuse(a, z); const P = new Picture(SPR), used = new Set(), spr = P.spr; P.spr = function (k, ...r) { used.add(SPR[k]); return spr.call(this, k, ...r); };
   a.show = []; g.shots = [1, 2].map(id => ({ id, own: a, mine: true, arm: 1, x: 300, y: 300, vx: 0, vy: 0, life: 5, r: 14 })); P.frame(g, 1, []); for (const k of ['cometball', 'iceball', 'icepop', 'shockdrop']) assert(used.has(k), k);
 });
+const lair = n => { const g = team(n); g.room = ROOMS - 1; g.next(); return [g, g.foes.find(f => f.k === 'grump')]; };
+test('the Grump fights in three stages that no amount of damage can skip, with a shield until his helpers are beaten', () => {
+  const [g, f] = lair(3); assert.deepEqual(g.villain(), [1, 3]); g.wound(f, 1e9); assert.equal(f.stage, 2); assert(Math.abs(g.villain()[0] - 2 / 3) < 1e-9); assert.match(g.banner().big, /HELP/); assert(g.items.some(i => i.k === 'cookie'));
+  const hp = f.hp; g.wound(f, 1e9); assert.equal(f.hp, hp, 'shielded'); assert(g.rings().length === 1); assert.notEqual(g.target(g.all()[0], 9999), f); for (const o of g.foes) if (o.helper) o.hp = 0;
+  for (const a of g.all()) a.hurt = 99; g.step(1 / 30); assert.equal(f.guard, 0); g.wound(f, 1e9); assert.equal(f.stage, 3); assert.match(g.banner().big, /FURIOUS/); g.wound(f, 1e9); assert(f.hp <= 0); assert(g.foes.every(o => o.hp <= 0), 'his helpers go with him');
+  for (let i = 0; i < 20; i++) g.step(1 / 30); assert.match(g.banner().big, /BEAT THE GRUMP/); for (let i = 0; i < 130; i++) g.step(1 / 30); assert(g.won);
+});
+test('the shield never lasts for ever', () => { const [g, f] = lair(1), a = g.all()[0]; g.wound(f, 1e9); a.w = {}; for (let i = 0; i < 26 * 30; i++) { a.hp = a.max; a.w = {}; g.target = () => null; g.step(1 / 30); } assert.equal(f.guard, 0); });

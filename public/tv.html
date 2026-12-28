@@ -14,7 +14,7 @@ table{border-collapse:collapse;font-size:27px}td{padding:5px 26px 5px 0;font-wei
 .opts{display:flex;flex-wrap:wrap;margin-top:26px}.opt{width:580px;margin:0 20px 18px 0;padding:18px 24px;font-size:32px;font-weight:bold;border-radius:12px;background:#24427d}.opt.ok{background:#23823f}.opt.no{opacity:.35}.who{margin-top:14px;font-size:25px;font-weight:bold}.who span{margin-right:24px;display:inline-block}
 #paper{background:#fff;display:block;margin:10px auto 0;border-radius:8px}.hide{display:none!important}
 #ban{position:absolute;left:0;top:60px;width:1280px;height:660px;background:rgba(11,23,48,.86);text-align:center;padding-top:50px}#ban .w{font-size:130px;line-height:170px;height:170px;font-weight:bold;color:#ffd24a;white-space:nowrap;transform-origin:50% 50%;display:flex;justify-content:center}
-#ban.live{background:none;height:330px;top:200px;padding:0}#ban.live .w,#ban.live .p{text-shadow:0 5px 0 #0b1730,0 0 14px #0b1730}#ban.live .c,#ban.live .g{display:none}
+#ban.live{background:none;height:330px;top:200px;padding:0}#ban.live .w,#ban.live .p{text-shadow:0 5px 0 #0b1730,0 0 14px #0b1730}#ban.live.high{top:86px;transform:scale(.62);transform-origin:50% 0}#ban.live .c,#ban.live .g{display:none}
 #ban .p{font-size:44px;font-weight:bold}#ban .c{font-size:170px;line-height:190px;font-weight:bold;color:#fff}#ban .c.low{color:#ff5a4f}#ban .g{font-size:26px;font-weight:bold;padding:0 40px}#ban .g span{display:inline-block;margin:4px 14px}
 </style></head><body><div id="stage"><canvas id="c" width="640" height="330"></canvas><canvas id="bar"></canvas><div id="ui"></div><div id="left"></div><div id="ban" class="hide"></div><div id="fps"></div></div>
 <script src="/sprites.js"></script><script src="/candidates.js"></script><script>
@@ -145,7 +145,7 @@ function who(p){return el('div','who',null,p.who.map(function(w){return tint(el(
 function inkIn(m){var c=$('paper');if(!c)return;var g=c.getContext('2d');if(m.clear)g.clearRect(0,0,760,500);g.strokeStyle='#1b2b4b';g.lineWidth=6;g.lineCap='round';g.beginPath();m.s.forEach(function(q){g.moveTo(q[0]*760,q[1]*500);g.lineTo(q[2]*760,q[3]*500);});g.stroke();}
 // Giant text over a paused game. The picture underneath stops redrawing, so this costs nothing while it is up.
 var ban=null;
-function setBan(b){var was=ban;ban=b;var d=$('ban');if(!b){d.className='hide';d.textContent='';return;}d.className=b.live?'live':'';
+function setBan(b){var was=ban;ban=b;var d=$('ban');if(!b){d.className='hide';d.textContent='';return;}d.className=b.live?b.high?'live high':'live':'';
  if(!was||was.id!==b.id){d.textContent='';var w=el('div','w','');d.appendChild(w);d.appendChild(el('div','p',b.sub));d.appendChild(el('div','c',''));d.appendChild(el('div','g',''));grow(w,b,b.live?b.big.length:1);}
  var c=d.querySelector('.c');c.textContent=b.t;c.className='c'+(b.t<=3?' low':'');var g=d.querySelector('.g');g.textContent='';b.who.forEach(function(p){g.appendChild(tint(el('span','',p[0]+(p[2]?': '+p[2]:' is choosing...')),p[1]));});}
 function grow(w,b,n){if(!ban||ban.id!==b.id||!w.parentNode)return;w.textContent=b.big.slice(0,n);w.style.transform='none';var r=document.createRange();r.selectNodeContents(w);var s=r.getBoundingClientRect().width/($('stage').getBoundingClientRect().width/1280),k=Math.min(1.15,1200/Math.max(1,s));w.style.transform='scale('+k+')';if(n<b.big.length)setTimeout(function(){grow(w,b,n+1);},70);}

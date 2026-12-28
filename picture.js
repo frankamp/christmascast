@@ -14,7 +14,7 @@ import vm from 'node:vm';
 import { PRICE, sprite as price } from './budget.js';
 const HOP = .055; // seconds lightning takes from one enemy to the next
 export const HEAD = 32, QUAD = 24, WAVE = 20, ROW = 256, MAXQ = 3000, MAXW = 200;
-const SOLID = ['#ffc93c', '#5fd0ff', '#1b2433', '#35c24a', '#fff', '*beam'], RINGS = 90, LIFE = { k: [.26, 24, 26], N: [.38], L: [.26], f: [.09, 20, 20], h: [.22, 50, 20], x: [.6, 50, 150], g: [.26, 40, 60], G: [.45, 60, 130] };
+const SOLID = ['#e8412c', '#ffc93c', '#5fd0ff', '#1b2433', '#35c24a', '#fff', '*beam'], RINGS = 90, LIFE = { k: [.26, 24, 26], N: [.38], L: [.26], f: [.09, 20, 20], h: [.22, 50, 20], x: [.6, 50, 150], g: [.26, 40, 60], G: [.45, 60, 130] };
 
 // Where each sprite sits in the TV's atlas: [first cell, one per colour, animation frames]. The TV paints from this same list.
 export function layout(names) {
@@ -26,7 +26,7 @@ export function layout(names) {
 export class Picture {
   constructor(names, rand = Math.random) {
     this.cells = layout(names).cells; this.rand = rand; this.glow = names.indexOf('glow'); this.orb = names.indexOf('orb');
-    this.beam = this.cells.length - 1; this.white = this.beam - 1; this.green = this.white - 1; this.dark = this.white - 2; this.ice = this.dark - 1; this.gold = this.dark - 2;
+    this.beam = this.cells.length - 1; this.white = this.beam - 1; this.green = this.white - 1; this.dark = this.white - 2; this.ice = this.dark - 1; this.gold = this.dark - 2; this.red = this.dark - 3;
     this.ab = new ArrayBuffer(HEAD + MAXQ * QUAD + 2 * MAXW * WAVE + ROW); this.dv = new DataView(this.ab); this.i16 = new Int16Array(this.ab); this.u16 = new Uint16Array(this.ab); this.i8 = new Int8Array(this.ab);
     this.bill = {}; this.cost = 0; this.clear(0);
   }
@@ -53,6 +53,11 @@ export class Picture {
     this.solid(this.white, w / 2, h / 2, w / 2, h / 2, w, h, 0, z(a) * .75, z(b) * .75);
     if (this.glow >= 0) for (const s of [110 + near * 90, 60]) this.spr(this.glow, 0, 0, w, h / 2, w, h / 2, s, 0, 0, -(.35 + .6 * z(a)), -(.35 + .6 * z(b)));
   }
+  // The health of a final boss, in the same place: red, with a notch where each stage begins.
+  villain(v, stages) {
+    const w = 1280 * v; this.pay('bars', PRICE.bar * 8); this.solid(this.dark, 640, 9, 640, 9, 1280, 18, 0, 1); if (v > 0) this.solid(this.red, w / 2, 8, w / 2, 8, w, 14, 0, 1);
+    for (let i = 1; i < stages; i++) { const x = 1280 * i / stages; this.solid(this.white, x, 8, x, 8, 5, 16, 0, 1); }
+  }
   event(e, t) { if (LIFE[e[0]] && this.fx.length < 40) this.fx.push({ k: e[0], x: e[1], y: e[2], r: e[3], t }); }
   // Everything that changed since the last call, as one message. t is the game clock in seconds.
   frame(g, t, events) {
@@ -64,7 +69,7 @@ export class Picture {
       if (bar >= 0) { this.pay('bars', PRICE.bar); const q = s * .6, m = -21 + 21 * bar; this.solid(this.dark, p[0], p[1] + q, x, y + q, 46, 10, 0, 1); this.solid(blue ? this.ice : this.green, p[0] + m, p[1] + q, x + m, y + q, 42 * bar, 6, 0, 1); }
       if (name) this.pay('names', PRICE.name); if (name) this.quad(p[0], p[1] - s * .5 - 9, x, y - s * .5 - 9, 168, 40, 0, 0, slot * 84, 960, 84, 20, 1, 1);
     }
-    const full = g.meter?.() ?? null; if (full !== null) this.meter(Math.min(1, full), t0, t);
+    const boss = g.villain?.() ?? null, full = g.meter?.() ?? null; if (boss) this.villain(...boss); else if (full !== null) this.meter(Math.min(1, full), t0, t);
     for (const [id, n, R, slot, ang, spin, look] of g.orbs()) { const p = own.get(id); if (!p) continue; const back = ang - spin * (t - t0);
       for (let j = 0; j < n; j++) { const h = j * 6.283 / n, put = (k, s, lag, size, o) => this.spr(k, s, 0, p[3] + Math.cos(back + h - lag) * R, p[4] + Math.sin(back + h - lag) * R, p[0] + Math.cos(ang + h - lag) * R, p[1] + Math.sin(ang + h - lag) * R, size, 0, 0, o); put(this.glow, 0, .2, 38, -.4); put(this.glow, 0, 0, 52, -.6); put(look ? look[j % look.length] : this.orb, slot, 0, look ? 44 : 36, 1); } }
     const rings = [], sparks = []; for (const [x, y, R] of g.rings()) rings.push([x, y, R, R, 0, 0, 0, 0, .4, .4]);
