@@ -1,0 +1,15 @@
+// What happened in a recorded match: node bench/replay.js            lists the recordings
+//                                    node bench/replay.js last        the story of the newest one (or give a file name)
+//                                    node bench/replay.js last watch  plays it again at http://localhost:3100/tv
+import fs from 'node:fs';
+import { read, replay, rules } from '../tape.js'; import { GAMES } from '../games/index.js';
+const dir = new URL('../data/games/', import.meta.url), [want, watch] = process.argv.slice(2), all = fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => f.endsWith('.gz')).sort() : [], clock = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+if (!want) { for (const f of all) { const t = read(new URL(f, dir)); console.log(f, clock(t.seconds), t.players.filter(p => !p.bot).map(p => p.name).join(', '), t.finished ? '' : '(left early)', t.result.text || ''); } process.exit(0); }
+const f = want === 'last' ? all.at(-1) : want; if (!f) { console.log('Nothing recorded yet.'); process.exit(1); }
+const t = read(new URL(f, dir)), meta = GAMES.find(g => g.id === t.game); console.log(`${t.game}, ${clock(t.seconds)}, ${t.players.map(p => p.name + (p.bot ? ' (computer)' : '')).join(', ')}, ${t.finished ? 'finished' : 'left early'}. ${t.result.text || JSON.stringify(t.result)}`);
+for (const [at, ...x] of t.diary) console.log(clock(at).padStart(6), x.join(' '));
+if (t.code !== rules()) console.log('The rules have changed since, so playing it again will drift away from what really happened.');
+if (!watch) { console.log(replay(t, meta).exact ? 'Played again: it ends exactly the same.' : 'Played again: it ends differently.'); process.exit(0); }
+const { Room } = await import('../room.js'), { play } = await import('./tv.js'); let out = []; const ticks = [], r = new Room({ tv: m => out.push(m) }); r.meta = meta; r.phase = 'play';
+replay(t, meta, (g, dt) => { r.game = g; r.now += dt; r.flush(); ticks.push(out); out = []; });
+console.log('Open http://localhost:3100/tv to watch.'); await play([{ dir: new URL('..', import.meta.url).pathname.replace(/\/$/, ''), ticks, secs: ticks.length / 30 + 1 }], { port: 3100, limit: 3600 }); process.exit(0);

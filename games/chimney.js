@@ -20,7 +20,7 @@ class ChimneyDrop extends Base {
     this.drops = this.drops.filter(d => {
       const was = d.y; d.vy += GRAV * dt; d.x += d.vx * dt; d.y += d.vy * dt;
       if (was < TOP && d.y >= TOP) { const i = CHIM.findIndex(c => Math.abs(d.x - c[0]) < c[1] / 2 + 6); if (i >= 0) { const a = this.P.get(d.own); if (a) a.score += CHIM[i][2] * (i === this.star ? 2 : 1); this.e.push([i === this.star ? 'G' : 'g', CHIM[i][0], TOP, d.slot]); return false; } }
-      return d.y < 590;
+      return d.y < 590 && d.x > -40 && d.x < W + 40;
     });
   }
   left() { return this.T; }

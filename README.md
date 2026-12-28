@@ -25,6 +25,7 @@ To go straight to a TV next time: `npm start -- "Living Room TV"`
 
 - **Voting:** everyone picks a game on their phone. During a game, open Menu to vote to move on; it needs a majority.
 - **Scoreboard:** points carry across every game and are saved in `data/scores.json` on the laptop. Delete that file to start again.
+- **Recordings:** every match is saved in `data/games` on the laptop, with the names people typed, and nothing is sent anywhere. `node bench/replay.js` lists them, `node bench/replay.js last` tells the story of the newest, and `node bench/replay.js last watch` plays it again. Only the newest 300 are kept. Start with `NO_RECORDING=1 npm start` to record nothing.
 - **Elves** fill empty places in action games when there are only a few of you.
 - **Dropped phones** can rejoin within 20 seconds and keep their place.
 

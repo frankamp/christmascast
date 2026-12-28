@@ -7,6 +7,7 @@ import QRCode from 'qrcode';
 import { Room, OPTIONS, SPR } from './room.js';
 import { layout } from './picture.js';
 import { discover, cast } from './cast.js';
+import { saver } from './tape.js';
 
 const PORT = Number(process.env.PORT || 3000), DEV = !!process.env.DEV;
 const nets = Object.values(os.networkInterfaces()).flat().filter(i => i.family === 'IPv4' && !i.internal).map(i => i.address);
@@ -21,7 +22,7 @@ const save = () => { fs.mkdirSync(dir, { recursive: true }); const tmp = new URL
 
 const ATLAS = layout(SPR), tvs = new Set(); let stats = null;
 const toTv = s => { for (const w of tvs) if (w.readyState === 1 && (w.bufferedAmount < 24576 || typeof s === 'string')) w.send(s); };
-const room = new Room({ store, ratings, records, save, tv: toTv });
+const room = new Room({ store, ratings, records, save, tv: toTv, record: process.env.NO_RECORDING ? null : saver(new URL('games/', dir)) }); // see bench/replay.js
 
 const PAGES = { '/': ['public/phone.html', 'text/html'], '/tv': ['public/tv.html', 'text/html'], '/sprites.js': ['public/sprites.js', 'text/javascript'], '/candidates.js': ['candidates/sprites.js', 'text/javascript'], '/lab': ['lab/render/index.html', 'text/html'] };
 const server = http.createServer(async (req, res) => {

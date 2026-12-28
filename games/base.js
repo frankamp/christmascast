@@ -10,13 +10,14 @@ export const blank = () => ({ mx: 0, my: 0, ax: 0, ay: 0, f: false });
 
 export class Base {
   constructor(players, rand = Math.random) {
-    this.rand = rand; this.P = new Map(); this.e = []; this.done = false; this.nid = 1000; this.key = '0'; this.ink = null;
+    this.rand = rand; this.P = new Map(); this.e = []; this.done = false; this.nid = 1000; this.key = '0'; this.ink = null; this.diary = []; this.age = 0;
     this.setup(); for (const p of players) this.add(p); this.begin();
   }
   setup() {} begin() {} init() { return {}; }
   add(p) { if (!this.P.has(p.id)) this.P.set(p.id, { p, id: p.id, slot: p.slot, bot: !!p.bot, score: 0, in: blank(), ...this.init(p) }); }
   remove(id) { this.P.delete(id); }
   input(id, m) { const a = this.P.get(id); if (a) Object.assign(a.in, m); }
+  jot(...x) { if (this.diary.length < 3000) this.diary.push([Math.round(this.age * 10) / 10, ...x]); } // one line in the recording's diary: what happened, in words
   act() {}            // one-off input: a tap, an answer, a pen stroke
   step() {}
   all() { return [...this.P.values()]; }

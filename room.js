@@ -2,6 +2,7 @@
 import { GAMES, SPR } from './games/index.js';
 import { Picture } from './picture.js';
 import { PRICE, LIMIT } from './budget.js';
+import { Tape, seeded } from './tape.js';
 const POINTS = [10, 7, 5, 4, 3, 2], ELVES = ['Jingle', 'Tinsel', 'Nutmeg', 'Figgy'], MAX = 12;
 // Campaigns need at least three different games to be worth playing.
 // Co-op games score nothing, so they are left out.
@@ -12,10 +13,11 @@ export const OPTIONS = [...GAMES.map(g => ({ id: g.id, name: g.name, how: g.how,
   ...CAMPAIGNS.map(c => ({ id: c.id, camp: true, min: 1, name: `Campaign: ${c.games} games`, how: `${c.per} match${c.per > 1 ? 'es' : ''} each, about ${Math.round(c.games * c.per * avg / 300) * 5} min` }))];
 
 export class Room {
-  constructor({ store = {}, ratings = {}, records = {}, save = () => {}, tv = () => {}, rand = Math.random } = {}) {
-    Object.assign(this, { store, ratings, records, save, tv, rand }); // store: token -> {name, points, wins, played, campaigns, games}
+  constructor({ store = {}, ratings = {}, records = {}, save = () => {}, tv = () => {}, rand = Math.random, record = null } = {}) { // record: gets a recording of every match
+    Object.assign(this, { store, ratings, records, save, tv, rand, record }); // store: token -> {name, points, wins, played, campaigns, games}
     this.players = new Map(); this.nextId = 1; this.phase = 'hub'; this.t = null; this.game = null; this.meta = null; this.camp = null; this.result = null; this.cache = {}; this.now = 0; this.last = null; this.pic = new Picture(SPR); this.heard = {}; this.snd = []; this.talk = 0; this.load = 0;
   }
+  tell(kind, ...args) { this.tape?.note(kind, args); this.game[kind](...args); } // everything that reaches a game from outside goes through here, so that it is recorded
   on() { return [...this.players.values()].filter(p => p.send); }
   join(token, name, send) {
     let p = [...this.players.values()].find(q => q.token === token);
@@ -27,20 +29,20 @@ export class Room {
     p.send = send; p.gone = 0; p.cache = {}; p.name = this.unique(name, p);
     if (this.store[token]) this.store[token].name = p.name;
     if (this.game && !this.game.P.has(p.id)) { // make room by sending an elf home, first one wearing the same colour
-      const bots = this.game.all().filter(a => a.bot), b = bots.find(a => a.slot === p.slot) || bots[0]; if (b) this.game.remove(b.id);
-      this.game.add(p);
+      const bots = this.game.all().filter(a => a.bot), b = bots.find(a => a.slot === p.slot) || bots[0]; if (b) this.tell('remove', b.id);
+      this.tell('add', p);
     }
     return p;
   }
   unique(name, p) { const taken = new Set([...this.players.values()].filter(q => q !== p).map(q => q.name.toLowerCase())); let n = name, i = 2; while (taken.has(n.toLowerCase())) n = `${name.slice(0, 8)} ${i++}`; return n; }
-  drop(p) { p.send = null; p.gone = 0; if (this.game) this.game.input(p.id, { mx: 0, my: 0, ax: 0, ay: 0, f: false }); }
+  drop(p) { p.send = null; p.gone = 0; if (this.game) this.tell('input', p.id, { mx: 0, my: 0, ax: 0, ay: 0, f: false }); }
   allowed(o) { return !!o && this.on().length >= o.min; }
   message(p, m) {
     if (m.k === 'vote' && this.phase === 'hub') { const o = OPTIONS.find(x => x.id === m.id); if (this.allowed(o) && p.vote !== o.id) { p.vote = o.id; p.ready = false; } }
     else if (m.k === 'ready') { if (this.phase !== 'hub' || p.vote) p.ready = !!m.on; }
     else if (m.k === 'rate' && this.phase === 'result' && this.meta?.candidate) { (this.ratings[this.meta.id] ||= {})[p.token] = m.v > 0 ? 1 : -1; this.save(); }
     else if (m.k === 'switch' && ['play', 'intro', 'result'].includes(this.phase)) p.sw = m.v === 'skip' || (m.v === 'end' && this.camp) ? m.v : null;
-    else if (this.phase === 'play' && this.game) { if (m.k === 'in') this.game.input(p.id, m.v); else if (m.k === 'act') this.game.act(p.id, m); }
+    else if (this.phase === 'play' && this.game) { if (m.k === 'in') this.tell('input', p.id, m.v); else if (m.k === 'act') this.tell('act', p.id, m); }
   }
   enter(phase, t) { this.phase = phase; this.t = t; for (const p of this.players.values()) { p.ready = false; p.sw = null; } }
   hub() { this.game = this.meta = this.camp = null; this.enter('hub', null); for (const p of this.players.values()) p.vote = null; }
@@ -60,7 +62,7 @@ export class Room {
   play() {
     const people = this.on(), used = new Set([...this.players.values()].map(p => p.slot)), bots = [];
     for (let s = MAX - 1; s >= 0 && people.length + bots.length < this.meta.bots; s--) if (!used.has(s)) bots.push({ id: this.nextId++, name: ELVES[bots.length], slot: s, bot: true });
-    this.game = new this.meta.cls([...people, ...bots], this.rand); this.enter('play', null); this.cache = {};
+    const all = [...people, ...bots], seed = Math.floor(this.rand() * 2 ** 32); this.game = new this.meta.cls(all, seeded(seed)); this.tape = this.record && new Tape(this.meta, all, seed); this.taped = this.game; this.enter('play', null); this.cache = {};
   }
   finish() {
     if (this.meta.coop) { // no points: just the team's result against its best
@@ -92,7 +94,7 @@ export class Room {
   standings() { return this.camp ? Object.values(this.camp.pts).sort((a, b) => b.pts - a.pts) : []; }
   step(dt) {
     this.now += dt;
-    for (const p of [...this.players.values()]) if (!p.send && (p.gone += dt) > 20) { this.players.delete(p.id); this.game?.remove(p.id); }
+    for (const p of [...this.players.values()]) if (!p.send && (p.gone += dt) > 20) { this.players.delete(p.id); if (this.game) this.tell('remove', p.id); }
     const on = this.on(), n = on.length, ready = on.filter(p => p.ready).length, all = n > 0 && ready === n;
     if (!this.players.size) { if (this.phase !== 'hub' || this.t !== null) this.hub(); }
     else if (this.phase === 'hub') {
@@ -102,9 +104,10 @@ export class Room {
       const sw = v => on.filter(p => p.sw === v).length;
       if (sw('end') > n / 2) this.podium();
       else if (sw('skip') + sw('end') > n / 2) { this.game = null; this.advance(true); }
-      else if (this.phase === 'play') { this.game.step(dt); if (this.game.done) this.finish(); }
+      else if (this.phase === 'play') { const d = Math.round(dt * 1e5) / 1e5; this.tape?.step(d); this.game.age += d; this.game.step(d); if (this.game.done) this.finish(); }
       else { if (all) this.t = Math.min(this.t, 1.5); if ((this.t -= dt) <= 0) ({ intro: () => this.play(), result: () => this.advance(false), final: () => this.hub() })[this.phase](); }
     }
+    if (this.tape && this.game !== this.taped) { this.record(this.tape.end(this.taped)); this.tape = this.taped = null; } // over, or everyone moved on
     this.flush();
   }
   board() { return Object.values(this.store).sort((a, b) => b.points - a.points).slice(0, 12).map(s => ({ name: s.name, points: s.points, wins: s.wins, campaigns: s.campaigns })); }
@@ -130,7 +133,7 @@ export class Room {
       this.put(this.cache, 'ban', { k: 'ban', b: ban }, this.tv);
       if (g.ink) { this.tv(JSON.stringify({ k: 'ink', ...g.ink })); g.ink = null; }
       const e = g.e; g.e = []; this.talk *= .967; // talk: sounds and texts, fading over about a second
-      if (!panel && !ban) this.tv(this.pic.frame(g, this.now, e)); else this.pic.t = this.now; this.load = (this.pic.cost + this.talk) / LIMIT; // under giant text the picture stands still
+      if (!panel && (!ban || ban.live)) this.tv(this.pic.frame(g, this.now, e)); else this.pic.t = this.now; this.load = (this.pic.cost + this.talk) / LIMIT; // under giant text the picture stands still
       const snd = e.filter(v => v[0] === 'n' || !(this.heard[v[0]] > this.now - .12) && (this.heard[v[0]] = this.now)).map(v => v[0] === 'n' ? v[1] : v[0]); // each kind of sound at most eight times a second
       this.snd.push(...snd); if (this.snd.length && !(this.sndAt > this.now - .1)) { this.tv(JSON.stringify({ k: 'snd', s: [...new Set(this.snd)].sort() })); this.snd = []; this.sndAt = this.now; this.talk += PRICE.sound; } // starting a sound is slow on the TV, so those within a tenth of a second go together and are played as one
     }

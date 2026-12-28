@@ -61,12 +61,22 @@ export class SaveTheTree extends Base {
     for (const l of this.map.paths) for (let i = 0; i < l.length; i += 2) if (Math.abs(l[i].x - p.x) < 66 && Math.abs(l[i].y - p.y) < 66) return 'That is on the road';
     return '';
   }
+  // A flick on the phone: on to the next place in that direction that means something, a free spot or a tower to upgrade.
+  // Free spots count from 80 pixels away, the width of a tower, so that one flick is one tower along.
+  hop(a, dx, dy) {
+    const p = this.spot(a), here = this.under(p); let best = null, bc = 1e9;
+    for (const least of [80, 40]) {
+      const look = (q, min) => { const x = q.x - p.x, y = q.y - p.y, on = x * dx + y * dy, off = Math.abs(x * dy - y * dx); if (on >= min && off <= on && on + off * 2 < bc) { bc = on + off * 2; best = q; } };
+      for (const t of this.tow) if (t !== here) look(t, 40); for (let x = 80; x <= W - 80; x += 40) for (let y = 80; y <= 600; y += 40) if (!this.why({ x, y })) look({ x, y }, least);
+      if (best) { a.cx = best.x; a.cy = best.y; this.ev('f', best.x, best.y, a.slot); return; }
+    }
+  }
   place(a) {
     const p = this.spot(a), t = this.under(p);
     if (t) { if (t.lv >= MAXLV || this.coins < up(t)) return false; this.coins -= up(t); t.spent += up(t); t.lv++; t.age = 0; this.ev('G', t.x, t.y, a.slot); this.rally(); return true; }
     const T = TOWERS[a.k]; if (this.coins < T.cost || this.tow.length >= 45 || this.why(p)) return false; this.coins -= T.cost; this.tow.push({ id: this.nid++, k: a.k, lv: 1, x: p.x, y: p.y, cd: .4, kick: 0, age: 0, stun: 0, face: -1, spent: T.cost, buff: 1 }); this.ev('g', p.x, p.y, a.slot); this.rally(); return true;
   }
-  act(id, m) { const a = this.P.get(id); if (!a || !this.building(a)) return; if (m.t === 1 || m.t === -1) a.k = (a.k + m.t + TOWERS.length) % TOWERS.length; else if (m.b) this.place(a); else if (m.go && this.gap > 1.5) this.gap = 1.5;
+  act(id, m) { const a = this.P.get(id); if (!a || !this.building(a)) return; if (m.t === 1 || m.t === -1) a.k = (a.k + m.t + TOWERS.length) % TOWERS.length; else if (m.hop) { const [x, y] = Array.isArray(m.hop) ? m.hop : []; if (Math.abs(x) + Math.abs(y) === 1 && !(x % 1)) this.hop(a, x, y); } else if (m.b) this.place(a); else if (m.go && this.gap > 1.5) this.gap = 1.5;
     else if (m.sell) { const t = this.under(this.spot(a)); if (t) { this.coins += Math.round(t.spent * .7); this.tow.splice(this.tow.indexOf(t), 1); this.ev('x', t.x, t.y, 0); this.rally(); } } }
   auto(dt) { // with nobody holding a phone, a computer builds, which is also how the difficulty is tuned
     if ((this.aT = (this.aT ?? 1) - dt) > 0) return; this.aT = .7; const a = this.all()[0]; if (!a) return; const ok = this.tow.filter(t => t.lv < MAXLV && this.coins >= up(t));
@@ -76,7 +86,7 @@ export class SaveTheTree extends Base {
   }
   // --- waves ---
   next() {
-    this.wave++; if (this.opens.includes(this.wave)) this.key = String(this.wave); this.gap = this.wave === 1 ? 26 : this.wave === MAIN + 1 ? 50 : 17; const w = this.wave - 1, n = Math.max(1, this.P.size), h = this.humans(), [, mix, boss] = WAVES[w], kinds = mix.split(' '); this.turn++; this.build = h.length ? h[this.turn % h.length].id : null; const b = this.P.get(this.build); if (b) { b.cx = clamp(b.cx, 80, W - 80); this.say(`${b.p.name} is the builder!` + (this.wave > 1 && this.wave !== MAIN + 1 && this.opens.includes(this.wave) ? ' A new road has opened!' : ''), 5); }
+    this.wave++; if (this.opens.includes(this.wave)) this.key = String(this.wave); this.gap = this.wave === 1 ? 52 : this.wave === MAIN + 1 ? 100 : 34; this.jot(`wave ${this.wave} next, tree ${this.tree}, coins ${this.coins}, towers ${this.tow.length}`); const w = this.wave - 1, n = Math.max(1, this.P.size), h = this.humans(), [, mix, boss] = WAVES[w], kinds = mix.split(' '); this.turn++; this.build = h.length ? h[this.turn % h.length].id : null; const b = this.P.get(this.build); if (b) { b.cx = clamp(b.cx, 80, W - 80); this.say(`${b.p.name} is the builder!` + (this.wave > 1 && this.wave !== MAIN + 1 && this.opens.includes(this.wave) ? ' A new road has opened!' : ''), 5); }
     const count = Math.round((8 + w * 2.4) * (.55 + .36 * n) * TUNE.count * (boss ? .7 : 1)); this.queue = Array.from({ length: Math.min(90, count) }, (_, i) => kinds[i < 3 ? i % kinds.length : Math.floor(this.rand() * kinds.length)]); if (boss) boss.split(' ').forEach((b, i, l) => this.queue.splice(Math.floor(this.queue.length * (i + 1) / (l.length + 1)), 0, 'boss:' + b)); this.every = (17 + w) / this.queue.length; this.sp = 0;
   }
   bonus() { // a fresh track: every tower is sold for what it cost, so the builder starts again with a full purse
@@ -179,4 +189,4 @@ export class SaveTheTree extends Base {
     return o;
   }
 }
-export default { id: 'tower', rec: 'tower2', name: 'Save the Tree', how: 'One person builds: steer the cursor on the TV and put towers anywhere beside the road. Everyone else fights and grabs coins. The builder changes every wave. Survive all 12 for a bonus level.', coop: true, bots: 3, min: 1, est: 480, cls: SaveTheTree };
+export default { id: 'tower', rec: 'tower2', name: 'Save the Tree', how: 'One person builds: drag to steer the cursor or flick to jump to the next spot, and put towers anywhere beside the road. Everyone else fights and grabs coins. The builder changes every wave. Survive all 12 for a bonus level.', coop: true, bots: 3, min: 1, est: 660, cls: SaveTheTree };
