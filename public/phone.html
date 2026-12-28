@@ -10,8 +10,10 @@ h1{margin:6px 0;color:#ffe08a;font-size:28px}p{color:#c5d6f2;margin:8px 0}.t{dis
 .g4{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:12px;position:absolute;inset:12px}.g4 div{border-radius:20px}.g4 .on{filter:brightness(1.7)}
 table{width:100%;border-collapse:collapse}td{padding:7px 4px;border-bottom:1px solid #24427d}td+td{text-align:right}#menu{position:absolute;inset:46px 0 0;background:#0b1730f5;z-index:6;padding:20px}#menu button{display:block;width:100%;margin-bottom:12px}.hide{display:none!important}
 canvas{background:#fff;display:block;touch-action:none;margin:0 auto}
-</style></head><body><div id="top"><span id="me">ChristmasCast</span><span id="sc"></span><button id="mb" class="hide">Menu</button></div><div id="v"></div><div id="menu" class="hide"></div><script>
-const $=i=>document.getElementById(i),COL=['#ff5a4f','#4da3ff','#4fd05f','#ffc933','#c77dff','#ff8f3f','#3fd6cf','#ff7ac0','#b8e04a','#8f9bff','#e0b080','#e8edf5'],BALL=['#c92f2f','#23823f','#d99c14','#2f66c4'];
+.rec{display:flex;align-items:center;gap:8px;font-size:24px;font-weight:bold;margin-bottom:6px}.rec span{position:relative;display:inline-flex}.rec b{position:absolute;right:-4px;bottom:-4px;background:#0b1730;color:#fff;font-size:13px;line-height:18px;width:18px;border-radius:9px;text-align:center}
+</style></head><body><div id="top"><span id="me">ChristmasCast</span><span id="sc"></span><button id="mb" class="hide">Menu</button></div><div id="v"></div><div id="menu" class="hide"></div><script src="/sprites.js"></script><script>
+(()=>{ // its own room, so no name here can clash with one in sprites.js
+const $=i=>document.getElementById(i);
 let ws,build=null,options=[],playing=false,R=null,pad=null,slot=0,left=null,tab='vote',note='',V={mx:0,my:0,ax:0,ay:0,f:false},was='',clean=()=>{};
 const extra=new URLSearchParams(location.search).get('p')||'',store={get(k){try{return localStorage[k]||'';}catch{return '';}},set(k,v){try{localStorage[k]=v;}catch{}}};
 let base=store.get('castToken');if(!base){base=Math.random().toString(36).slice(2)+Date.now().toString(36);store.set('castToken',base);}const token=base+extra; // ?p=2 makes a second player in the same browser
@@ -57,6 +59,9 @@ function stick(x,w,label,a,b){let o=null,B=el('div','b'),K=el('div','k');K.style
  d.append(B,K,el('div','l',label));requestAnimationFrame(()=>rest(d));return d;}
 function big(x,w,label,color,down,up){const f=el('div','big',label);f.style.background=color;const d=zone(x,w,()=>{f.classList.add('on');buzz(10);down();},null,()=>{f.classList.remove('on');up&&up();});d.append(f);return d;}
 const hold=v=>()=>{V.f=v;input(true);};
+// The pictures on an upgrade card: just the weapon, or the recipe: this one + that one = what they become.
+function recipe(p){const r=el('div','rec'),pic=(k,lv,big)=>{const c=el('canvas'),s=big?56:44;c.width=c.height=128;c.style.cssText=`width:${s}px;height:${s}px;background:none`;const g=c.getContext('2d');g.scale(2,2);PAINT[k](g,COL[slot],slot,0);return el('span','',null,c,lv?el('b','',lv):null);};
+ r.append(pic(p[0],p[1]));if(p.length>1)r.append('+',pic(p[2],p[3]),'=',pic(p[4],0,true));return r;}
 function drawPad(){if(!R||R.phase!=='play'||!pad)return;clean();clean=()=>{};padUp=null;V={mx:0,my:0,ax:0,ay:0,f:false};const v=$('v'),p=pad,t=p.type,C=COL[slot];v.className='pad';let k=[];
  if(t==='wait')k=[el('div','mid',null,el('h1','',p.title),el('p','',p.sub||''))];
  if(t==='stick')k=p.b?[stick('0','60%',p.a,'mx','my'),big('60%','40%',p.b,shadeOf(C),hold(true),hold(false))]:[stick('0','100%',p.a,'mx','my')];
@@ -67,7 +72,7 @@ function drawPad(){if(!R||R.phase!=='play'||!pad)return;clean();clean=()=>{};pad
  if(t==='hold')k=[big('0','100%',p.label+(p.sub?'\n'+p.sub:''),shadeOf(C),hold(true),hold(false))];
  if(t==='pads'){const g=el('div','g4');BALL.forEach((c,i)=>{const d=el('div');d.style.background=c;d.onpointerdown=e=>{e.preventDefault();d.classList.add('on');setTimeout(()=>d.classList.remove('on'),150);buzz(10);act({c:i});};g.append(d);});k=[g];}
  if(t==='choice'){v.className='';const T=el('h1','',p.title),l=el('span','',left==null?'':` (${left})`);l.id='lf';T.append(l);
-  k=[T,...p.opts.map((o,i)=>{const n=p.notes&&p.notes[i],b=btn('t','ABCD'[i]+'.  '+o,()=>act({c:i}),n?el('small','',n[0]):null);if(n){b.style.borderColor=n[1];b.lastChild.style.color=n[1];}return b;}),p.sub?el('p','',p.sub):null].filter(Boolean);}
+  k=[T,...p.opts.map((o,i)=>{const n=p.notes&&p.notes[i],b=btn('t','ABCD'[i]+'.  '+o,()=>act({c:i}),n?el('small','',n[0]):null);if(n){b.style.borderColor=n[1];b.lastChild.style.color=n[1];if(n[2])b.prepend(recipe(n[2]));}return b;}),p.sub?el('p','',p.sub):null].filter(Boolean);}
  if(t==='number'){v.className='';let n=8;const h=el('h1','',n),set=x=>{n=Math.max(0,Math.min(p.max,x));h.textContent=n;};h.style.cssText='font-size:80px;text-align:center';const row=el('div','',null,[-5,-1,1,5].map(x=>btn('',(x>0?'+':'')+x,()=>set(n+x))));row.style.cssText='display:flex;justify-content:space-between;margin-bottom:20px';for(const b of row.children)b.style.width='23%';k=[el('h1','',p.title),h,row,btn('go','Lock it in',()=>act({n}))];}
  if(t==='build'){const box=(d,css)=>{d.style.cssText+=css;return d;},tap=(txt,css,o)=>{const d=box(el('div','big',txt),'inset:auto;font-size:26px;'+css);d.onpointerdown=e=>{e.preventDefault();d.classList.add('on');setTimeout(()=>d.classList.remove('on'),120);buzz(10);act(o);};return d;};
   const name=box(el('b',''),'font-size:22px;display:block'),desc=el('div',''),cash=box(el('div',''),'color:#ffd75e;font-weight:bold'),info=box(el('div','',null,name,desc,cash),'position:absolute;top:10px;left:76px;right:76px;height:84px;text-align:center;overflow:hidden');info.append(name,desc,cash);
@@ -88,4 +93,5 @@ addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||!R||R.phase!=='pla
  if(t==='button'&&e.code==='Space')act({tap:0});if(t==='build'){const o={Space:{b:1},KeyQ:{t:-1},KeyE:{t:1},KeyX:{sell:1},Enter:{go:1}}[e.code];if(o)act(o);}if(t==='duo'&&(e.code==='ArrowUp'||e.code==='KeyW'))act({tap:0});if(t==='mash'){if(['KeyA','ArrowLeft'].includes(e.code))act({tap:0});if(['KeyD','ArrowRight'].includes(e.code))act({tap:1});}if((t==='choice'||t==='pads')&&n>=0&&e.key)act({c:n});});
 addEventListener('keyup',e=>keys.delete(e.code));const release=()=>{keys.clear();kd=false;V={mx:0,my:0,ax:0,ay:0,f:false};if(pad)input(true);};addEventListener('blur',release);document.addEventListener('visibilitychange',()=>document.hidden&&release());addEventListener('contextmenu',e=>e.preventDefault());addEventListener('resize',()=>{if(pad&&['stick','twin','build'].includes(pad.type))drawPad();});
 connect();
+})();
 </script></body></html>

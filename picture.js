@@ -12,8 +12,9 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { PRICE, sprite as price } from './budget.js';
+const HOP = .055; // seconds lightning takes from one enemy to the next
 export const HEAD = 32, QUAD = 24, WAVE = 20, ROW = 256, MAXQ = 3000, MAXW = 200;
-const SOLID = ['#ffc93c', '#5fd0ff', '#1b2433', '#35c24a', '#fff', '*beam'], RINGS = 90, LIFE = { k: [.26, 24, 26], N: [.38], L: [.23], f: [.09, 20, 20], h: [.22, 50, 20], x: [.6, 50, 150], g: [.26, 40, 60], G: [.45, 60, 130] };
+const SOLID = ['#ffc93c', '#5fd0ff', '#1b2433', '#35c24a', '#fff', '*beam'], RINGS = 90, LIFE = { k: [.26, 24, 26], N: [.38], L: [.26], f: [.09, 20, 20], h: [.22, 50, 20], x: [.6, 50, 150], g: [.26, 40, 60], G: [.45, 60, 130] };
 
 // Where each sprite sits in the TV's atlas: [first cell, one per colour, animation frames]. The TV paints from this same list.
 export function layout(names) {
@@ -64,12 +65,13 @@ export class Picture {
       if (name) this.pay('names', PRICE.name); if (name) this.quad(p[0], p[1] - s * .5 - 9, x, y - s * .5 - 9, 168, 40, 0, 0, slot * 84, 960, 84, 20, 1, 1);
     }
     const full = g.meter?.() ?? null; if (full !== null) this.meter(Math.min(1, full), t0, t);
-    for (const [id, n, R, slot, ang, spin] of g.orbs()) { const p = own.get(id); if (!p) continue; const back = ang - spin * (t - t0);
-      for (let j = 0; j < n; j++) { const h = j * 6.283 / n, put = (k, s, lag, size, o) => this.spr(k, s, 0, p[3] + Math.cos(back + h - lag) * R, p[4] + Math.sin(back + h - lag) * R, p[0] + Math.cos(ang + h - lag) * R, p[1] + Math.sin(ang + h - lag) * R, size, 0, 0, o); put(this.glow, 0, .2, 38, -.4); put(this.glow, 0, 0, 52, -.6); put(this.orb, slot, 0, 36, 1); } }
+    for (const [id, n, R, slot, ang, spin, look] of g.orbs()) { const p = own.get(id); if (!p) continue; const back = ang - spin * (t - t0);
+      for (let j = 0; j < n; j++) { const h = j * 6.283 / n, put = (k, s, lag, size, o) => this.spr(k, s, 0, p[3] + Math.cos(back + h - lag) * R, p[4] + Math.sin(back + h - lag) * R, p[0] + Math.cos(ang + h - lag) * R, p[1] + Math.sin(ang + h - lag) * R, size, 0, 0, o); put(this.glow, 0, .2, 38, -.4); put(this.glow, 0, 0, 52, -.6); put(look ?? this.orb, slot, 0, look ? 44 : 36, 1); } }
     const rings = [], sparks = []; for (const [x, y, R] of g.rings()) rings.push([x, y, R, R, 0, 0, 0, 0, .4, .4]);
-    this.fx = this.fx.filter(v => { const L = LIFE[v.k], a = Math.max(0, (t0 - v.t) / L[0]), b = Math.min(1, (t - v.t) / L[0]); if (a >= 1) return false;
+    this.fx = this.fx.filter(v => { const L = LIFE[v.k], hops = v.k === 'L' ? v.x.length / 2 - 2 : 0, a = Math.max(0, (t0 - v.t) / L[0]), b = Math.min(1, (t - v.t) / L[0]); if (t0 - v.t >= L[0] + hops * HOP) return false;
       if (v.k === 'N') { const R = q => v.r * (.35 + .65 * Math.sqrt(q)); rings.push([v.x, v.y, R(a), R(b), 0, 0, 0, 0, 1 - a, 1 - b]); }
-      else if (v.k === 'L') { const p = v.x; for (let w = 0; w + 3 < p.length; w += 2) this.bolt(p[w], p[w + 1], p[w + 2], p[w + 3], 1 - a, 1 - b); }
+      else if (v.k === 'L') { // lightning leaps: each hop shoots out of the one before it, then fades
+        const p = v.x; for (let w = 0; w + 3 < p.length; w += 2) { const s = v.t + w / 2 * HOP, q = Math.min(1, (t - s) / HOP), o = z => Math.max(0, Math.min(1, 1 - (z - s) / L[0])); if (q > 0 && t0 - s < L[0]) this.bolt(p[w], p[w + 1], p[w] + (p[w + 2] - p[w]) * q, p[w + 1] + (p[w + 3] - p[w + 1]) * q, o(t0), o(t)); } }
       else { const R = q => (L[1] + L[2] * q) * .6, z = q => 14 * (1 - q) + 3; sparks.push([v.x, v.y, R(a), R(b), z(a), z(b), Math.cos(v.x), Math.sin(v.x), (1 - a) * .8, (1 - b) * .8]); } return true; });
     if (g.snowfall()) this.pay('snow', PRICE.flake * g.snowfall()); if (g.bands()) this.pay('parallax', PRICE.parallax); this.pay('rings', PRICE.ring * rings.length); this.pay('sparks', PRICE.spark * sparks.length);
     const waves = [...rings.slice(0, RINGS), ...sparks.slice(0, MAXW)], from = HEAD + this.n * QUAD, I = this.i16; let i = from >> 1; const k = z => Math.max(-32767, Math.min(32767, Math.round(z)));
