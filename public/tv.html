@@ -65,14 +65,14 @@ function shape(b,n){gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.vertexAttribPointer(0,n,
 function tex(src,t){if(!gl)return null;t=t||gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src);
  [[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE],[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR]].forEach(function(p){gl.texParameteri(gl.TEXTURE_2D,p[0],p[1]);});return t;}
 function paint(A,name,slot,frame){var f=PAINT[name];if(f)f(A,COL[slot%12],slot,frame||0);}
-// A strip of light: the middle covers what is behind, the edges only add to it. No canvas can paint that, so it is written byte by byte.
-var beam=0;function beamCell(){var b=new Uint8Array(16384);for(var y=0;y<64;y++){var d=Math.abs(y-31.5)/32*9,c=Math.max(0,Math.min(1,4-d)),e=Math.max(0,Math.min(1,9.5-d)),v=Math.round(255*Math.max(c,.4*e));for(var x=0;x<64;x++){var o=(y*64+x)*4;b[o]=b[o+1]=b[o+2]=v;b[o+3]=Math.round(255*c);}}
- gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.texSubImage2D(gl.TEXTURE_2D,0,beam%32*64,Math.floor(beam/32)*64,64,64,gl.RGBA,gl.UNSIGNED_BYTE,b);}
+// A strip of light, for lightning and rings: a solid middle and soft edges. It is painted with the other sprites on purpose: written into
+// the finished picture byte by byte it showed up on a Mac, but the Chromecast left it out.
+var beam=0;function strip(A){for(var y=0;y<64;y++){var d=Math.abs(y-31.5)/32*9;box(A,'rgba(255,255,255,'+Math.max(Math.min(1,4-d),.4*Math.min(1,9.5-d)).toFixed(3)+')',0,y,64,1);}}
 function buildAtlas(m){var A=atlas.getContext('2d');atlas.width=2048;atlas.height=1024;A.clearRect(0,0,2048,1024);
- m.names.forEach(function(name,i){var c=m.cells[i],n=c[0];if(name==='*beam'){beam=n;return;}var f=name[0]==='#'?function(A){box(A,name,0,0,64,64);}:PAINT[name];if(!f){err='no sprite '+name;return;}
-  for(var s=0;s<(c[1]||1);s++)for(var q=0;q<c[2];q++,n++){A.save();A.translate(n%32*64,Math.floor(n/32)*64);A.beginPath();if(name[0]==='#')A.rect(0,0,64,64);else A.rect(1,1,62,62);A.clip();f(A,COL[s%12],s,q);A.restore();}});
+ m.names.forEach(function(name,i){var c=m.cells[i],n=c[0];if(name==='*beam')beam=n;var f=name==='*beam'?strip:name[0]==='#'?function(A){box(A,name,0,0,64,64);}:PAINT[name];if(!f){err='no sprite '+name;return;}
+  for(var s=0;s<(c[1]||1);s++)for(var q=0;q<c[2];q++,n++){A.save();A.translate(n%32*64,Math.floor(n/32)*64);A.beginPath();if(name[0]==='#'||name[0]==='*')A.rect(0,0,64,64);else A.rect(1,1,62,62);A.clip();f(A,COL[s%12],s,q);A.restore();}});
  // Shrunken copies of every sprite: this chip is slow at shrinking a big picture on the fly, and small sprites shimmer less too.
- tA=tex(atlas,tA);beamCell();gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_NEAREST);atlas.width=atlas.height=1;paintNames();} // the chip has its own copy now: give back 8 MB
+ tA=tex(atlas,tA);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_NEAREST);atlas.width=atlas.height=1;paintNames();} // the chip has its own copy now: give back 8 MB
 function paintNames(){var A=label.getContext('2d');A.clearRect(0,0,1024,64);A.font='bold 13px sans-serif';A.textAlign='center';A.textBaseline='middle';A.lineJoin='round';A.lineWidth=3;A.strokeStyle='#000';
  for(var i=0;i<12;i++)if(names[i]){A.strokeText(names[i],i*84+42,10,78);A.fillStyle=COL[i];A.fillText(names[i],i*84+42,10,78);}
  if(gl&&tA){gl.bindTexture(gl.TEXTURE_2D,tA);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.texSubImage2D(gl.TEXTURE_2D,0,0,960,gl.RGBA,gl.UNSIGNED_BYTE,label);}}
