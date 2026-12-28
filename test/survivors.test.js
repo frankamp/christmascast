@@ -19,7 +19,7 @@ test('two weapons fuse by themselves the moment both are level 2, and the card t
   for (const [z, F] of Object.entries(FUSE)) for (const k of F.of) {
     const g = team(), a = g.all()[0]; a.w = { snowball: 1 }; for (const q of F.of) a.w[q] = 2; a.w[k] = 1;
     assert(g.choices(a).some(c => g.makes(a, c))); assert.equal(g.makes(a, k), z); const c = g.card(a, k); assert.equal(c.now[0], F.n); assert.equal(c.fu[0].to, F.pic); assert.equal(c.lv, 2); assert(g.card(a, 'heart').fu.length === 0);
-    g.gain(a, k); assert(a.fu[z]); assert.equal(a.look[F.on], SPR.indexOf(F.pic)); assert.equal(a.show.length, 1);
+    g.gain(a, k); assert(a.fu[z]); assert(a.look[F.on].includes(SPR.indexOf(F.pic))); assert.equal(a.show.length, 1);
     const seen = new Set(); g.foes = []; g.quota = 9; g.sT = 99; for (let i = 0; i < 90; i++) { g.step(1 / 30); for (const o of g.objs()) seen.add(o[1]); } assert(seen.has(SPR.indexOf(F.pic)), 'the new weapon is shown'); assert.equal(a.show.length, 0);
   }
 });
@@ -60,4 +60,8 @@ test('when everyone is down the game says who, by what and how close it was, bef
 });
 test('a rescue bar is blue, a health bar is green, and an elf that cannot be hurt wears a ring', () => {
   const g = team(2), [a, b] = g.all(), of = p => g.objs().find(o => o[0] === p.id && o[1] === SPR.indexOf('elf')); b.hp = 0; b.up = 1; a.hurt = 1; assert(!of(a)[10]); assert(of(b)[10]); assert(g.objs().some(o => o[1] === SPR.indexOf('ring')));
+});
+test('two fusions on one weapon both show', () => {
+  const g = team(), a = g.all()[0]; g.foes = []; a.w = { orbit: 3, ember: 2, nova: 2, gumdrop: 3 }; for (const z of ['comet', 'halo', 'pops', 'shock']) g.fuse(a, z); const P = new Picture(SPR), used = new Set(), spr = P.spr; P.spr = function (k, ...r) { used.add(SPR[k]); return spr.call(this, k, ...r); };
+  a.show = []; g.shots = [1, 2].map(id => ({ id, own: a, mine: true, arm: 1, x: 300, y: 300, vx: 0, vy: 0, life: 5, r: 14 })); P.frame(g, 1, []); for (const k of ['cometball', 'iceball', 'icepop', 'shockdrop']) assert(used.has(k), k);
 });

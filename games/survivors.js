@@ -155,7 +155,7 @@ export class ChristmasSurvivors extends Base {
     for (const z of Object.keys(FUSE)) if (!a.fu[z] && FUSE[z].of.includes(k) && FUSE[z].of.every(q => a.w[q] >= FUSE_AT)) this.fuse(a, z);
     if (k === 'heart') { a.max += 2; a.hp += a.hp > 0 ? 2 : 0; }
   }
-  fuse(a, z) { this.jot(a.p.name, 'made', FUSE[z].n); a.fu[z] = 1; a.look[FUSE[z].on] = S[FUSE[z].pic]; a.show.push({ z, t: 0 }); this.say(`${a.p.name} made ${FUSE[z].n}: ${FUSE[z].d}`, 5); }
+  fuse(a, z) { this.jot(a.p.name, 'made', FUSE[z].n); a.fu[z] = 1; (a.look[FUSE[z].on] ||= []).push(S[FUSE[z].pic]); a.show.push({ z, t: 0 }); this.say(`${a.p.name} made ${FUSE[z].n}: ${FUSE[z].d}`, 5); }
   // The moment of fusing, over the elf's head: the two weapons circle in, crash, and the new one hangs there for a second.
   showing(a, dt) { const h = a.show[0], was = h.t; h.t += dt; if (was < CRASH && h.t >= CRASH) { this.e.push(['N', a.x, a.y - 70, 90], ['G', a.x, a.y - 70, a.slot]); for (const f of [523, 784, 1047]) this.e.push(['n', f, 0, 0]); } if (h.t > CRASH + 1.3) a.show.shift(); }
   act(id, m) { const a = this.P.get(id), c = this.pick?.m.get(id); if (!a || !c || this.pick.t > PICK - .7 || !c[m.c]) return; this.gain(a, c[m.c]); this.pick.m.delete(id); } // the short wait stops a thumb that was already down from choosing
@@ -289,6 +289,7 @@ export class ChristmasSurvivors extends Base {
   orbs() { return this.all().filter(a => a.w.orbit && a.hp > 0).map(a => [a.id, W_.orbit.n[a.w.orbit - 1], W_.orbit.R[a.w.orbit - 1], a.slot, Math.round((this.clock * SPIN + a.slot) * 100) / 100, this.pick ? 0 : SPIN, a.look.orbit]); }
   rings() { return this.gales.flatMap(w => [w.R, w.R - 16, w.R - 40].filter(R => R > 5).map(R => [w.x, w.y, R])); }
   meter() { return Math.min(1, this.xp / this.need()); } // sugar until the next team level
+  face(s, k) { const l = s.own.look[k]; return l ? l[s.id % l.length] : S[k]; } // a weapon with two fusions takes turns showing them
   // Weapons grow with their level, and once more when they fuse, so a strong build looks strong.
   big(s) { if (s.bad) return s.r * 2.2; const k = s.mine ? 'gumdrop' : s.cane ? 'cane' : 'snowball', a = s.own; return (s.mine ? 31 : s.cane ? 44 : 20) * (1 + .07 * ((a.w[k] || 1) - 1)) * (a.look[k] ? 1.25 : 1); }
   objs() {
@@ -300,7 +301,7 @@ export class ChristmasSurvivors extends Base {
       const h = a.show[0]; if (h) { const y = a.y - 70 < 50 ? a.y + 70 : a.y - 70, F = FUSE[h.z]; if (h.t < CRASH) F.of.forEach((k, i) => { const q = h.t * 7 + i * 3.1416, R = 78 * (1 - (h.t / CRASH) ** 3); o.push([a.id + .1 + i * .1, S[ICON[k]], a.x + Math.cos(q) * R, y + Math.sin(q) * R * .6, 0, 54, a.slot]); }); else { const q = h.t - CRASH, z = 74 + 40 * Math.max(0, 1 - q * 5); o.push([a.id + .3, S.glow, a.x, y, 0, z * 2.1, -1], [a.id + .4, S[F.pic], a.x, y, Math.sin(q * 9) * .15, z, 0]); } } }
     this.gales.slice(0, 3).forEach((w, j) => { for (let i = 0; i < 20; i++) { const q = i * .3142 + w.R * .001, R = w.R - i % 3 * 22, x = w.x + Math.cos(q) * R, y = w.y + Math.sin(q) * R; if (x > -20 && x < W + 20 && y > -20 && y < H + 20) o.push([940 + j * 20 + i, i % 2 ? S.flake : S.snowball, x, y, w.R * .01, 40 + i % 3 * 12, 0]); } });
     for (const b of this.bits) o.push([b.id, b.k, b.x, b.y, b.t * 6, 34 * Math.min(1, b.t * 3), 0]);
-    for (const s of this.shots) o.push([s.id, s.bad ? S.coal : s.mine ? s.own.look.gumdrop ?? S.gumdrop : s.cane ? s.own.look.cane ?? S.cane : s.own.look.snowball ?? S.snowball, s.x, s.y, s.cane ? s.age * 14 : 0, this.big(s), 0]); if (this.trip) this.wall(o); return o;
+    for (const s of this.shots) o.push([s.id, s.bad ? S.coal : s.mine ? this.face(s, 'gumdrop') : s.cane ? this.face(s, 'cane') : this.face(s, 'snowball'), s.x, s.y, s.cane ? s.age * 14 : 0, this.big(s), 0]); if (this.trip) this.wall(o); return o;
   }
 }
 export default { id: 'survivors', name: 'Christmas Survivors', how: 'Five levels, a boss in each. Your weapons fire themselves: keep moving, collect sugar to fill the bar at the top, and pick an upgrade each time it is full. Clear a room and you all run on to the next. Families of upgrades add up, and some pairs of weapons fuse into a new one when both reach level 2. Stand by a fallen friend to revive them.', coop: true, bots: 3, min: 1, est: 240, cls: ChristmasSurvivors };

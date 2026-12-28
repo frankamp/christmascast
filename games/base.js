@@ -27,7 +27,7 @@ export class Base {
   objs() { return []; }     // [id, sprite, x, y, angle, size, slot, showName, bar, frame, blue bar instead of green]
   cam() { return 0; }       // horizontal scroll, used with bands()
   bands() { return null; }  // [[y, height, speed]]: slices of the background that scroll at their own speed
-  orbs() { return []; }     // [owner id, how many, radius, colour slot, angle, spin, another sprite than the bauble]: circling things, placed by picture.js
+  orbs() { return []; }     // [owner id, how many, radius, colour slot, angle, spin, list of sprites to use in turn instead of the bauble]: circling things, placed by picture.js
   rings() { return []; }    // [x, y, radius]: thin circles, for showing a range
   meter() { return null; }  // 0 to 1: a thin progress bar across the whole top of the picture
   snowfall() { return 0; }  // flakes drawn over the scene, moved entirely by the graphics chip

@@ -66,7 +66,7 @@ export class Picture {
     }
     const full = g.meter?.() ?? null; if (full !== null) this.meter(Math.min(1, full), t0, t);
     for (const [id, n, R, slot, ang, spin, look] of g.orbs()) { const p = own.get(id); if (!p) continue; const back = ang - spin * (t - t0);
-      for (let j = 0; j < n; j++) { const h = j * 6.283 / n, put = (k, s, lag, size, o) => this.spr(k, s, 0, p[3] + Math.cos(back + h - lag) * R, p[4] + Math.sin(back + h - lag) * R, p[0] + Math.cos(ang + h - lag) * R, p[1] + Math.sin(ang + h - lag) * R, size, 0, 0, o); put(this.glow, 0, .2, 38, -.4); put(this.glow, 0, 0, 52, -.6); put(look ?? this.orb, slot, 0, look ? 44 : 36, 1); } }
+      for (let j = 0; j < n; j++) { const h = j * 6.283 / n, put = (k, s, lag, size, o) => this.spr(k, s, 0, p[3] + Math.cos(back + h - lag) * R, p[4] + Math.sin(back + h - lag) * R, p[0] + Math.cos(ang + h - lag) * R, p[1] + Math.sin(ang + h - lag) * R, size, 0, 0, o); put(this.glow, 0, .2, 38, -.4); put(this.glow, 0, 0, 52, -.6); put(look ? look[j % look.length] : this.orb, slot, 0, look ? 44 : 36, 1); } }
     const rings = [], sparks = []; for (const [x, y, R] of g.rings()) rings.push([x, y, R, R, 0, 0, 0, 0, .4, .4]);
     this.fx = this.fx.filter(v => { const L = LIFE[v.k], hops = v.k === 'L' ? v.x.length / 2 - 2 : 0, a = Math.max(0, (t0 - v.t) / L[0]), b = Math.min(1, (t - v.t) / L[0]); if (t0 - v.t >= L[0] + hops * HOP) return false;
       if (v.k === 'N') { const R = q => v.r * (.35 + .65 * Math.sqrt(q)); rings.push([v.x, v.y, R(a), R(b), 0, 0, 0, 0, 1 - a, 1 - b]); }
