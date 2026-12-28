@@ -12,10 +12,11 @@ const avg = RANKED.reduce((a, g) => a + g.est + 30, 0) / RANKED.length;
 export const OPTIONS = [...GAMES.map(g => ({ id: g.id, name: g.name, how: g.how, min: g.min, coop: !!g.coop, rec: g.rec || g.id, candidate: !!g.candidate })),
   ...CAMPAIGNS.map(c => ({ id: c.id, camp: true, min: 1, name: `Campaign: ${c.games} games`, how: `${c.per} match${c.per > 1 ? 'es' : ''} each, about ${Math.round(c.games * c.per * avg / 300) * 5} min` }))];
 
+const HOLD = .35;
 export class Room {
   constructor({ store = {}, ratings = {}, records = {}, save = () => {}, tv = () => {}, rand = Math.random, record = null } = {}) { // record: gets a recording of every match
     Object.assign(this, { store, ratings, records, save, tv, rand, record }); // store: token -> {name, points, wins, played, campaigns, games}
-    this.players = new Map(); this.nextId = 1; this.phase = 'hub'; this.t = null; this.game = null; this.meta = null; this.camp = null; this.result = null; this.cache = {}; this.now = 0; this.last = null; this.pic = new Picture(SPR); this.heard = {}; this.snd = []; this.talk = 0; this.load = 0;
+    this.players = new Map(); this.nextId = 1; this.phase = 'hub'; this.t = null; this.game = null; this.meta = null; this.camp = null; this.result = null; this.cache = {}; this.now = 0; this.last = null; this.pic = new Picture(SPR); this.heard = {}; this.out = []; this.sees = false; this.held = 0; this.snd = []; this.talk = 0; this.load = 0;
   }
   tell(kind, ...args) { this.tape?.note(kind, args); this.game[kind](...args); } // everything that reaches a game from outside goes through here, so that it is recorded
   on() { return [...this.players.values()].filter(p => p.send); }
@@ -92,8 +93,17 @@ export class Room {
     this.save(); this.enter('final', 45);
   }
   standings() { return this.camp ? Object.values(this.camp.pts).sort((a, b) => b.pts - a.pts) : []; }
+  // The Wi-Fi in a living room drops out for a second or more now and then. The screen confirms the pictures it gets, and when
+  // one stays unconfirmed for HOLD seconds the match stands still until it is back: nobody gets hit by what they cannot see,
+  // and no old pictures pile up for a slow screen to work through afterwards.
+  got(t) { if (!Number.isFinite(t)) return; this.sees = true; while (this.out.length && this.out[0] * 1000 <= t + 1) this.out.shift(); }
+  holding(dt) {
+    if (this.phase === 'play' && this.sees && this.out.length && this.now - this.out[0] > HOLD) { if ((this.held += dt) < 10) return true; this.sees = false; this.out = []; } // gone for good: play on
+    if (this.held) { this.tape?.held.push([Math.round(this.tape.time * 10) / 10, Math.round(this.held * 100) / 100]); this.held = 0; }
+    return false;
+  }
   step(dt) {
-    this.now += dt;
+    this.now += dt; if (this.holding(dt)) return;
     for (const p of [...this.players.values()]) if (!p.send && (p.gone += dt) > 20) { this.players.delete(p.id); if (this.game) this.tell('remove', p.id); }
     const on = this.on(), n = on.length, ready = on.filter(p => p.ready).length, all = n > 0 && ready === n;
     if (!this.players.size) { if (this.phase !== 'hub' || this.t !== null) this.hub(); }
@@ -133,7 +143,7 @@ export class Room {
       this.put(this.cache, 'ban', { k: 'ban', b: ban }, this.tv);
       if (g.ink) { this.tv(JSON.stringify({ k: 'ink', ...g.ink })); g.ink = null; }
       const e = g.e; g.e = []; this.talk *= .967; // talk: sounds and texts, fading over about a second
-      if (!panel && (!ban || ban.live)) this.tv(this.pic.frame(g, this.now, e)); else this.pic.t = this.now; this.load = (this.pic.cost + this.talk) / LIMIT; // under giant text the picture stands still
+      if (!panel && (!ban || ban.live)) { if (this.tv(this.pic.frame(g, this.now, e)) !== false && this.sees) this.out.push(this.now); } else this.pic.t = this.now; this.load = (this.pic.cost + this.talk) / LIMIT; // under giant text the picture stands still
       const snd = e.filter(v => v[0] === 'n' || !(this.heard[v[0]] > this.now - .12) && (this.heard[v[0]] = this.now)).map(v => v[0] === 'n' ? v[1] : v[0]); // each kind of sound at most eight times a second
       this.snd.push(...snd); if (this.snd.length && !(this.sndAt > this.now - .1)) { this.tv(JSON.stringify({ k: 'snd', s: [...new Set(this.snd)].sort() })); this.snd = []; this.sndAt = this.now; this.talk += PRICE.sound; } // starting a sound is slow on the TV, so those within a tenth of a second go together and are played as one
     }
@@ -144,6 +154,6 @@ export class Room {
       if (g) { this.put(p.cache, 'pad', { k: 'pad', p: a ? g.pad(p.id) : { type: 'wait', title: 'You are in the next match' } }, p.send); this.put(p.cache, 'score', { k: 'score', n: a ? a.score : 0 }, p.send); } else p.cache.pad = null;
     }
   }
-  tvJoined() { this.cache = {}; const g = this.game; if (g?.strokes) g.ink = { clear: true, s: [...g.strokes] }; } // resend everything on the next tick
+  tvJoined() { this.cache = {}; this.out = []; this.sees = false; const g = this.game; if (g?.strokes) g.ink = { clear: true, s: [...g.strokes] }; } // resend everything on the next tick
 }
 export { SPR, MAX };

@@ -1,6 +1,6 @@
 // Save the Tree: co-op tower defence. Enemies follow a fixed road. The builder steers a cursor on the TV and may build
 // anywhere beside it; everyone else fights and picks up the coins. The builder changes every wave.
-import { Base, W, H, clamp, blank, register } from './base.js';
+import { Base, W, H, clamp, blank, register, BRISK } from './base.js';
 const S = register('elf', 'ring', 'glow', 'snowball', 'cookie', 'cane', 'pudding', 'orb', 'ghost', 'snowman', 'cracker', 'grump', 'coin', 'step', 'tileok', 'tilebad', 'pips', 'bigtree', 'gman', 'mouse', 'nutw', 'baker', 'thief', 'tsnow', 'tice', 'tcannon', 'tlights', 'tspin', 'tcane', 'tbell', 'tshop', 'tree');
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), GOAL = { x: 1180, y: 340 };
 export const TUNE = { hp: .8, count: 1, coins: 1, boss: 1, bonus: .75 };
@@ -137,7 +137,7 @@ export class SaveTheTree extends Base {
   fighter(a, dt) {
     if (this.building(a)) { a.vx = a.vy = 0; const m = Math.hypot(a.in.mx, a.in.my); if (m > .12) { a.cx = clamp(a.cx + a.in.mx * 420 * m * dt, 80, W - 80); a.cy = clamp(a.cy + a.in.my * 420 * m * dt, 80, 600); } else { const p = this.spot(a); a.cx = p.x; a.cy = p.y; } return; }
     a.cd = Math.max(0, a.cd - dt); a.stun = Math.max(0, a.stun - dt); a.safe = Math.max(0, a.safe - dt); a.pow = Math.max(0, a.pow - dt); if (a.bot) this.think(a); if (a.stun > 0) return;
-    this.drive(a, 235, 1300, dt); a.x = clamp(a.x, 30, W - 30); a.y = clamp(a.y, 40, H - 30); a.walk += Math.hypot(a.vx, a.vy) * dt / 14;
+    this.drive(a, 235, BRISK, dt); a.x = clamp(a.x, 30, W - 30); a.y = clamp(a.y, 40, H - 30); a.walk += Math.hypot(a.vx, a.vy) * dt / 14;
     this.items = this.items.filter(i => { if (dist(i, a) > 52) return true; if (i.cookie) { a.pow = 9; this.say(`${a.p.name} is on a sugar high!`); this.e.push(['G', i.x, i.y, a.slot]); } else { this.coins += i.v; this.ev('g', i.x, i.y, a.slot); } return false; });
     if (a.cd <= 0) { let q = null; if (Math.hypot(a.in.ax, a.in.ay) > .35) q = Math.atan2(a.in.ay, a.in.ax); else { let b = null; for (const f of this.foes) if (f.hp > 0 && f.x > 0 && dist(f, a) < 290 && (!b || dist(f, a) < dist(b, a))) b = f; if (b) q = Math.atan2(b.y - a.y, b.x - a.x); }
       if (q !== null) { a.face = Math.cos(q) < 0 ? -1 : 1; a.cd = a.pow > 0 ? .28 : .5; for (const w of a.pow > 0 ? [-.2, 0, .2] : [0]) if (this.shots.length < 90) this.shots.push({ id: this.nid++, x: a.x, y: a.y, vx: Math.cos(q + w) * 520, vy: Math.sin(q + w) * 520, life: .65, dmg: 1 + this.wave * .13 }); } }

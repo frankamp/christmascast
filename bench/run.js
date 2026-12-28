@@ -3,6 +3,7 @@
 //   node bench/run.js compare <old> <new>...     accept or reject changes: project folders, same recorded action (LOAD=grab for another game)
 //   node bench/run.js switch [idea...]           the same for small page changes (bench/ideas.js), flipped on and off in one running page
 //   node bench/run.js games [id...]              every game at its busiest with 8 players
+//   node bench/run.js feel [folder...]           from thumb to screen: how long until the elf turns when the stick does. As important as frame time
 // A change is accepted only if it is faster by more than the noise: the 95% interval of the paired differences must not touch zero.
 import path from 'node:path'; import fs from 'node:fs'; import { load, record, games } from './loads.js'; import { play, ms, mean, err, field, t95 } from './tv.js';
 const [, , cmd, ...args] = process.argv, here = path.resolve(new URL('..', import.meta.url).pathname), f1 = n => n.toFixed(1).padStart(6), f2 = n => n.toFixed(2).padStart(7);
@@ -19,6 +20,9 @@ if (cmd === 'compare') {
   const js = j => JSON.stringify({ k: 'js', js: `(function(){${j}})()` }), r = await play(order.map((v, i) => { const t = [...data.ticks]; t[0] = [js(((i && ideas[names[order[i - 1]]]?.off) || '') + (ideas[names[v]]?.on || '')), ...t[0]]; return { dir: here, ticks: t, secs, loop: 1, settle: i ? 1.7 : 3 }; }), { limit: 40 + order.length * secs });
   const all = Array.from({ length: n }, (_, i) => i), at = (v, i) => r[i * names.length + order.slice(i * names.length, (i + 1) * names.length).indexOf(v)]; console.log(`${data.name}, ${n} rounds in one page`);
   names.forEach((k, v) => { const d = all.map(i => ms(at(v, i)) - ms(at(0, i))).filter(Number.isFinite), m = mean(d), w = t95(d.length - 1) * err(d); console.log(`${k.padEnd(12)} ${f1(mean(all.map(i => ms(at(v, i))).filter(Number.isFinite)))} ms${v ? `  ${m.toFixed(1)}, give or take ${w.toFixed(1)}  ${m + w < 0 ? 'ACCEPT' : m - w > 0 ? 'REJECT: slower' : 'REJECT: within the noise'}` : ''}  ${[...new Set(all.map(i => at(v, i)?.err).filter(Boolean))].join()}`); });
+} else if (cmd === 'feel') {
+  const { feel } = await import('./feel.js'), dirs = (args.length ? args : [here]).map(d => path.resolve(d)), r = await feel(dirs, { rounds: +process.env.ROUNDS || 2 }), mid = l => [...l].sort((a, b) => a - b);
+  dirs.forEach((d, v) => { const l = mid(r[v].ms), m = mean(l), row = { k: 'feel', dir: path.basename(d), ms: Math.round(m), n: l.length }; fs.appendFileSync(new URL('./results.jsonl', import.meta.url), JSON.stringify(row) + '\n'); const w = l.length > 1 ? t95(l.length - 1) * err(l) : NaN; console.log(`${path.basename(d).padEnd(12)} thumb to screen ${Math.round(m)} ms, give or take ${Math.round(w)}, slowest tenth ${Math.round(l[Math.floor(l.length * .9)])} ms (${l.length} turns, round trip ${Math.round(mean(r[v].rtt))} ms, ${mean(r[v].fps).toFixed(1)} fps)`); });
 } else if (cmd === 'costs') {
   const { techniques } = await import('./techniques.js'), T = await techniques(here), pick = args.length ? args : Object.keys(T), secs = +process.env.SECS || 4, blocks = [], calm = +process.env.CALM || 0; // calm: price of redrawing the calm scene once, from "calm scene"
   pick.forEach((k, i) => { const d = i % 2 ? ['hi', 'lo'] : ['lo', 'hi']; for (const v of d) blocks.push({ k, v, dir: here, ticks: T[k][v].ticks, secs, loop: 1 }); });
@@ -29,5 +33,5 @@ if (cmd === 'compare') {
 } else if (cmd === 'games') {
   const list = args.length ? args : await games(here), data = (await Promise.all(list.map(g => record(here, g)))).filter(Boolean), r = await play(data.map(d => ({ dir: here, ticks: d.ticks, secs: +process.env.SECS || 6, loop: 1 })), { limit: 40 + data.length * 8 });
   data.forEach((d, i) => console.log(d.name.padEnd(16), f1(ms(r[i])), 'ms', f1(1000 / ms(r[i])), 'fps  page', f1(field(r[i], 'js') + field(r[i], 'pm')), 'ms ', Math.round(r[i].bytes / r[i].sent), 'bytes ', Math.round(mean(d.ticks.map(t => t.objs))), 'objects  budget', (mean(d.ticks.map(t => t.load)) * 100).toFixed(0) + '%', JSON.stringify(d.bill), r[i].err || ''));
-} else console.log('costs, compare, switch or games: see the top of bench/run.js');
+} else console.log('costs, compare, switch, games or feel: see the top of bench/run.js');
 process.exit(0);

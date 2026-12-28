@@ -1,6 +1,6 @@
 // Christmas Survivors: a co-op run. Weapons fire themselves, kills drop sugar, and when the team levels up
 // everyone picks one of three upgrades on their phone while the fight is frozen.
-import { Base, W, H, clamp, blank, register } from './base.js';
+import { Base, W, H, clamp, blank, register, BRISK } from './base.js';
 import { Nav, hits } from './nav.js';
 const S = register('elf', 'ginger', 'ghost', 'snowman', 'nut', 'cracker', 'grump', 'snowball', 'coal', 'cane', 'cookie', 'gold', 'present', 'ring', 'star', 'gem', 'orb', 'glow', 'gumdrop', 'flame', 'flake', 'drift', 'zap', 'stormball', 'shockdrop', 'icepop', 'icecane', 'firecane', 'cometball', 'iceball');
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -46,7 +46,7 @@ const W_ = { // weapon numbers by level
   gumdrop: { cd: [2.6, 2.5, 2.4, 2.3, 2.1], n: [1, 1, 2, 2, 3], R: [80, 85, 90, 110, 125], dmg: [2, 2.8, 2.8, 3.2, 3.8] }, ember: { cd: .45, life: [1.8, 1.8, 2, 2.8, 3], R: [34, 36, 46, 48, 56], dmg: [.55, .8, .9, 1.1, 1.6] },
 };
 // Difficulty in one place: enemy health growth per room (late growth is steeper for big teams, whose upgrades feed each other), alone: how much of it a single player meets, boss health, how much bosses summon, crowd size.
-export const TUNE = { grow: .36, late: .04, lateEach: .009, alone: .91, bossBase: 30, bossGrow: 22, bossLate: .4, summon: 1, crowd: 1, xp: 18, xpEach: 4, solo: .95, bossXp: 2.5, grump: 1.3, grumpFew: 8.5, helpers: 1.4, team: .05, teamEach: .5 }; // xp, xpEach: sugar needed for a level, and how much more each time; bossXp: sugar in each of the 8 bursts a boss drops; team: extra damage for everyone per level, plus teamEach shared between the players, so that rarer levels do not make the game harder
+export const TUNE = { grow: .36, late: .04, lateEach: .009, alone: .91, bossBase: 30, bossGrow: 22, bossLate: .4, summon: 1, crowd: 1, xp: 18, xpEach: 4, solo: .95, bossXp: 2.5, apart: 1, room: 110, grump: 1.3, grumpFew: 8.5, helpers: 1.4, team: .05, teamEach: .5 }; // xp, xpEach: sugar needed for a level, and how much more each time; bossXp: sugar in each of the 8 bursts a boss drops; team: extra damage for everyone per level, plus teamEach shared between the players, so that rarer levels do not make the game harder
 const WALL = 2000, WALL_V = 2100, SWEEP = .95, SWAP = SWEEP + (150 + W + (WALL - W) / 2) / WALL_V; // the sweeping snow: how wide, how fast, when it starts, and when it hides everything
 const SPIN = 2.6; // orbit speed: picture.js draws the circling baubles from the same clock
 
@@ -221,7 +221,7 @@ export class ChristmasSurvivors extends Base {
     a.hurt = Math.max(0, a.hurt - dt);
     if (a.hp <= 0) { const h = up.some(o => o.hp > 0 && dist(o, a) < 62); a.up = h ? a.up + dt : Math.max(0, a.up - dt); if (a.up > 2.5) { this.jot(a.p.name, 'is back up'); a.hp = 2; a.up = 0; a.hurt = 1.8; this.e.push(['G', a.x, a.y, a.slot]); } return; }
     if (a.bot) this.think(a, up, dt);
-    this.drive(a, 205 + (a.w.boots || 0) * 22, 1300, dt); a.x = clamp(a.x, 38, W - 38); a.y = clamp(a.y, 45, H - 38); this.out(a, 22);
+    this.drive(a, 205 + (a.w.boots || 0) * 22, BRISK, dt); a.x = clamp(a.x, 38, W - 38); a.y = clamp(a.y, 45, H - 38); this.out(a, 22);
     const reach = 75 + (a.w.magnet || 0) * 55; for (const g of this.gems) if (!g.pull && dist(g, a) < reach) g.pull = a;
     this.items = this.items.filter(i => { if (dist(i, a) > 46) return true; this.grab(a, i); return false; });
     const d = (1 + (a.w.might || 0) * .12) * this.power, fast = 1 + (a.w.haste || 0) * .08, w = a.w, can = (k, cd) => { a.cd[k] = (a.cd[k] ?? .5) - dt * fast; if (a.cd[k] > 0) return false; a.cd[k] = cd; return true; };
@@ -270,13 +270,15 @@ export class ChristmasSurvivors extends Base {
     });
     if (this.shots.length < 110) this.shots.push(...extra);
   }
-  // Computer friends look around in 16 directions and take the one that makes progress without walking into trouble.
+  // Computer friends look around in 16 directions and take the one that makes progress without walking into trouble. They keep
+  // out of each other's way, share out what there is to fetch, and send one rescuer rather than everybody.
   think(a, up, dt) {
     a.tT = (a.tT || 0) - dt; const near = (l, R) => { let b = null, bd = R; for (const o of l) { const d = dist(o, a); if (d < bd) { bd = d; b = o; } } return b; };
-    if (a.tT <= 0) { a.tT = .2 + this.rand() * .1; const down = near(this.all().filter(o => o.hp <= 0), 9999), foe = near(this.foes, 9999), heal = a.hp < a.max - 1 ? near(this.items, 700) : near(this.items.filter(i => i.k !== 'cookie'), 500), gem = near(this.gems.filter(g => !g.pull), 420);
+    if (a.tT <= 0) { a.tT = .2 + this.rand() * .1; const pals = this.all().filter(o => o !== a && o.bot && o.hp > 0), mine = l => l.filter(o => !pals.some(p => p.goal === o || dist(p, o) < dist(a, o) - 40)), down = near(this.all().filter(o => o.hp <= 0 && !pals.some(p => p.goal === o)), 9999), foe = near(this.foes, 9999), heal = a.hp < a.max - 1 ? near(mine(this.items), 700) : near(mine(this.items.filter(i => i.k !== 'cookie')), 500), gem = near(mine(this.gems.filter(g => !g.pull)), 420);
       a.goal = down && !(this.foes.some(f => f.boss) && a.hp < 2) ? down : heal || gem || (foe && dist(foe, a) > 330 ? foe : null); a.gf = a.goal ? this.nav.field([a.goal]) : null; }
     let g = [0, 0]; if (a.goal && dist(a.goal, a) > 24) g = this.nav.toward(a.gf, a, a.goal); let best = .12, bx = 0, by = 0;
     const danger = []; for (const f of this.foes) { const d = dist(f, a), R = f.boss ? 260 : f.fuse > 0 ? 190 : 165; if (d < R) danger.push([(f.x - a.x) / (d || 1), (f.y - a.y) / (d || 1), (R - d) / R * (f.boss ? 2.6 : 1.7)]); } for (const s of this.shots) if (s.bad) { const d = dist(s, a); if (d < 130 && (a.x - s.x) * s.vx + (a.y - s.y) * s.vy > 0) danger.push([(s.x - a.x) / (d || 1), (s.y - a.y) / (d || 1), (130 - d) / 130 * 1.6]); }
+    const room = TUNE.room * Math.min(1, 4 / this.P.size); for (const o of this.all()) if (o !== a && o.hp > 0 && a.goal?.hp !== 0) { const d = dist(o, a), q = d < 1 ? a.id * 2.4 : Math.atan2(o.y - a.y, o.x - a.x); if (d < room) danger.push([Math.cos(q), Math.sin(q), (room - d) / room * TUNE.apart]); } // elbow room
     for (let i = 0; i < 16; i++) { const x = Math.cos(i * .3927), y = Math.sin(i * .3927); let v = x * g[0] + y * g[1] + (x * a.dx + y * a.dy) * .18; for (const [dx, dy, w] of danger) v -= Math.max(-.25, x * dx + y * dy) * w; for (const [s, w] of [[42, 3], [85, .7]]) { const px = a.x + x * s, py = a.y + y * s; if (px < 36 || px > W - 36 || py < 44 || py > H - 36 || hits(px, py, 18, this.walls)) v -= w; } if (v > best) { best = v; bx = x; by = y; } }
     a.dx = bx; a.dy = by; a.in.mx = bx; a.in.my = by; a.in.ax = a.in.ay = 0;
   }

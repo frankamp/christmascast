@@ -6,6 +6,7 @@ export { W, H };
 export const SPR = [];
 export const register = (...names) => { for (const n of names) if (!SPR.includes(n)) SPR.push(n); return Object.fromEntries(names.map(n => [n, SPR.indexOf(n)])); };
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+export const BRISK = 3800;
 export const blank = () => ({ mx: 0, my: 0, ax: 0, ay: 0, f: false });
 
 export class Base {
@@ -39,6 +40,7 @@ export class Base {
   msg() { return ''; }
   r(a, b) { return a + this.rand() * (b - a); }
   shuffle(l) { l = [...l]; for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(this.rand() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; }
+  // acc: how fast an elf answers the stick. At BRISK a full turn from left to right takes about a tenth of a second; at 1300 it took a third.
   drive(a, speed, acc, dt) {
     const m = Math.hypot(a.in.mx, a.in.my), k = m > 1 ? 1 / m : 1, go = m > .1;
     const dx = (go ? a.in.mx * k * speed : 0) - a.vx, dy = (go ? a.in.my * k * speed : 0) - a.vy, d = Math.hypot(dx, dy), f = d ? Math.min(1, acc * dt / d) : 0;

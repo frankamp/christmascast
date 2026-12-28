@@ -2,7 +2,7 @@
 import http from 'node:http'; import fs from 'node:fs'; import { WebSocketServer } from 'ws'; import { load } from './loads.js';
 // block: { dir, page (folder to serve the page from), ticks: [[message]], secs, settle }
 // Bench pages can draw the same sprites several times over, to weigh drawing without sending more bytes.
-const again = s => { const a = ' if(s.q){gl.bindTexture', b = ' work.d+=now()-T;work.n++;}'; s = s.replace("if(k==='snd')", "if(k==='js')return (0,eval)(m.js);if(k==='snd')"); return s.includes(a) && s.includes(b) ? s.replace(a, ' for(var R=scene.times||1;R--;){' + a).replace(b, '}' + b) : s; };
+export const again = s => { const a = ' if(s.q){gl.bindTexture', b = ' work.d+=now()-T;work.n++;}'; s = s.replace("if(k==='snd')", "if(k==='js')return (0,eval)(m.js);if(k==='snd')"); return s.includes(a) && s.includes(b) ? s.replace(a, ' for(var R=scene.times||1;R--;){' + a).replace(b, '}' + b) : s; };
 export async function play(blocks, { port = Number(process.env.PORT || 3000), limit = 600, note = () => {} } = {}) {
   let i = 0, ws = null, timer = null, begun = 0, was = 0, k = 0, build = 0; const T0 = performance.now(), out = blocks.map(() => ({ samples: [], bytes: 0, sent: 0, dropped: 0 })), his = new Map();
   const cur = () => blocks[Math.min(i, blocks.length - 1)], pageOf = b => b.page || b.dir;

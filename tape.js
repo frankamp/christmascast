@@ -12,10 +12,12 @@ const print = g => crypto.createHash('sha1').update(JSON.stringify([g.objs(), g.
 export const rules = () => { const h = crypto.createHash('sha1'), d = new URL('./games/', import.meta.url); for (const f of fs.readdirSync(d).sort()) if (f.endsWith('.js')) h.update(fs.readFileSync(new URL(f, d))); return h.digest('hex').slice(0, 12); };
 
 export class Tape {
-  constructor(meta, players, seed) { this.head = { v: 1, game: meta.id, at: new Date().toISOString(), seed, players: players.map(who) }; this.steps = []; this.todo = []; }
+  constructor(meta, players, seed) { this.head = { v: 1, game: meta.id, at: new Date().toISOString(), seed, players: players.map(who) }; this.steps = []; this.todo = []; this.time = 0; this.screen = []; this.held = []; }
   note(kind, args) { this.todo.push([kind, ...args.map(x => kind === 'add' ? who(x) : structuredClone(x))]); }
-  step(dt) { this.steps.push(this.todo.length ? [dt, this.todo] : dt); this.todo = []; }
-  end(g) { return { ...this.head, seconds: Math.round(this.steps.reduce((a, s) => a + (s[0] ?? s), 0)), finished: g.done, result: g.team() || g.all().map(a => [a.p.name, a.score]), diary: g.diary, print: print(g), steps: this.steps }; }
+  // Once a second from the Chromecast: [time, frames a second, slowest frame, longest wait for a picture, round trip, pictures skipped because the Wi-Fi was behind]
+  seen(m, skipped) { if (this.screen.length < 7200) this.screen.push([Math.round(this.time * 10) / 10, m.fps, m.worst, m.wait || 0, m.rtt, skipped].map(v => Number(v) || 0)); }
+  step(dt) { this.time += dt; this.steps.push(this.todo.length ? [dt, this.todo] : dt); this.todo = []; }
+  end(g) { return { ...this.head, seconds: Math.round(this.steps.reduce((a, s) => a + (s[0] ?? s), 0)), finished: g.done, result: g.team() || g.all().map(a => [a.p.name, a.score]), diary: g.diary, print: print(g), screen: this.screen, held: this.held, steps: this.steps }; }
 }
 // Plays a recording again. each(game, dt) is called after every step. Returns the game and whether it ended exactly as it did then.
 export function replay(tape, meta, each = () => {}) {

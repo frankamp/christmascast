@@ -8,6 +8,9 @@ if (!want) { for (const f of all) { const t = read(new URL(f, dir)); console.log
 const f = want === 'last' ? all.at(-1) : want; if (!f) { console.log('Nothing recorded yet.'); process.exit(1); }
 const t = read(new URL(f, dir)), meta = GAMES.find(g => g.id === t.game); console.log(`${t.game}, ${clock(t.seconds)}, ${t.players.map(p => p.name + (p.bot ? ' (computer)' : '')).join(', ')}, ${t.finished ? 'finished' : 'left early'}. ${t.result.text || JSON.stringify(t.result)}`);
 for (const [at, ...x] of t.diary) console.log(clock(at).padStart(6), x.join(' '));
+const bad = (t.screen || []).filter(s => s[2] > 250 || s[3] > 250); if (t.screen) console.log(bad.length ? `\nHiccups on the screen (over a quarter of a second):` : '\nNo hiccups on the screen.');
+for (const [at, fps, worst, wait, rtt, skipped] of bad) console.log(clock(at).padStart(6), wait > worst + 100 ? `the Wi-Fi went quiet for ${wait} ms` : `the screen itself was stuck for ${worst} ms`, `(${fps} fps, round trip ${rtt} ms, ${skipped} pictures skipped)`);
+if (t.held?.length) console.log(`The match stood still for the Wi-Fi ${t.held.length} times: ${t.held.map(([at, s]) => `${clock(at)} for ${s} s`).join(', ')}`);
 if (t.code !== rules()) console.log('The rules have changed since, so playing it again will drift away from what really happened.');
 if (!watch) { console.log(replay(t, meta).exact ? 'Played again: it ends exactly the same.' : 'Played again: it ends differently.'); process.exit(0); }
 const { Room } = await import('../room.js'), { play } = await import('./tv.js'); let out = []; const ticks = [], r = new Room({ tv: m => out.push(m) }); r.meta = meta; r.phase = 'play';

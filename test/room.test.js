@@ -74,3 +74,10 @@ test('no game asks for more than the TV can draw, even at its busiest with 8 pla
   for (const g of GAMES) { const { room } = party(8, 3); room.start(g.id); room.play(); for (const a of room.game.all()) a.bot = true; let sum = 0, n = 0, most = 0; for (let i = 0; i < 30 * 400 && room.phase === 'play'; i++) { room.step(DT); if (room.game) { sum += room.load - (sum / 30 || 0); most = Math.max(most, sum / 30); n++; } } // the fullest second of the match
     console.log(g.id, 'busiest second:', Math.round(most * 100) + '% of the budget'); assert(Number.isFinite(most) && most * LIMIT <= HEAVY, `${g.id} costs ${Math.round(most * LIMIT)} us, the most allowed is ${HEAVY}`); }
 });
+
+test('the match stands still while the screen cannot be reached, and goes on by itself', () => {
+  const { room, tv } = party(1, 3); room.intro(GAMES.find(g => g.id === 'survivors')); room.play(); const g = room.game, pics = () => tv.filter(m => typeof m !== 'string').length, run = (s, ack) => { for (let i = 0; i < s * 30; i++) { room.step(DT); if (ack) room.got(room.now * 1000); } };
+  run(2, false); assert.ok(g.age > 1.9, 'a screen that never confirms anything does not stop the game');
+  run(2, true); const a = g.age; assert.ok(a > 3.9); run(2, false); const b = g.age, n = pics(); assert.ok(b - a < .5, `stands still, went on ${b - a}`); run(1, false); assert.equal(pics(), n, 'no pictures pile up');
+  run(1, true); assert.ok(g.age - b > .9, 'goes on'); run(12, false); assert.ok(g.age - b > 1.5, 'and does not wait for ever'); room.got('x');
+});

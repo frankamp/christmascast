@@ -1,5 +1,5 @@
 // Present Grab: collect presents, and run from the Grump who steals them.
-import { Base, W, H, clamp, blank, snow, register } from './base.js';
+import { Base, W, H, clamp, blank, snow, register, BRISK } from './base.js';
 const S = register('gold', 'present', 'elf', 'grump');
 
 const TREES = [[330, 190], [950, 190], [330, 470], [950, 470], [640, 330]];
@@ -23,7 +23,7 @@ class PresentGrab extends Base {
       a.safe = Math.max(0, a.safe - dt); a.stun = Math.max(0, a.stun - dt);
       if (a.bot && this.items.length) { let b = null, bd = 1e9; for (const i of this.items) { const d = Math.hypot(i.x - a.x, i.y - a.y) - (i.gold ? 120 : 0) + (i.id * 37 + a.slot * 91) % 90; if (d < bd) { bd = d; b = i; } } this.chase(a, b, .72); }
       if (a.stun > 0) { a.vx = a.vy = 0; continue; }
-      this.drive(a, 235, 1300, dt); this.solid(a, 24);
+      this.drive(a, 235, BRISK, dt); this.solid(a, 24);
       this.items = this.items.filter(i => { if (Math.hypot(i.x - a.x, i.y - a.y) > 42) return true; a.score += i.gold ? 3 : 1; this.e.push([i.gold ? 'G' : 'g', i.x, i.y, a.slot]); return false; });
     }
     if ((g.nap -= dt) <= 0) {

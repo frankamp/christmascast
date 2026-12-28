@@ -21,7 +21,8 @@ const store = saved.players || {}, ratings = saved.ratings || {}, records = save
 const save = () => { fs.mkdirSync(dir, { recursive: true }); const tmp = new URL('scores.tmp', dir); fs.writeFileSync(tmp, JSON.stringify({ players: store, ratings, records }, null, 1)); fs.renameSync(tmp, scores); };
 
 const ATLAS = layout(SPR), tvs = new Set(); let stats = null;
-const toTv = s => { for (const w of tvs) if (w.readyState === 1 && (w.bufferedAmount < 24576 || typeof s === 'string')) w.send(s); };
+let skipped = 0; // pictures not sent because the Wi-Fi was still busy with earlier ones
+const toTv = s => { let ok = false; for (const w of tvs) if (w.readyState === 1) { if (w.bufferedAmount < 24576 || typeof s === 'string') { w.send(s); ok = true; } else skipped++; } return ok; };
 const room = new Room({ store, ratings, records, save, tv: toTv, record: process.env.NO_RECORDING ? null : saver(new URL('games/', dir)) }); // see bench/replay.js
 
 const PAGES = { '/': ['public/phone.html', 'text/html'], '/tv': ['public/tv.html', 'text/html'], '/sprites.js': ['public/sprites.js', 'text/javascript'], '/candidates.js': ['candidates/sprites.js', 'text/javascript'], '/lab': ['lab/render/index.html', 'text/html'] };
@@ -43,7 +44,7 @@ new WebSocketServer({ server, maxPayload: 8192 }).on('connection', (ws, req) => 
   ws._socket.setNoDelay(true); ws.on('error', () => {});
   if (req.url === '/tv') {
     tvs.add(ws); console.log('TV connected:', req.socket.remoteAddress); ws.send(JSON.stringify({ k: 'hi', build, joinUrl, options: OPTIONS, ...ATLAS })); room.tvJoined();
-    ws.on('message', d => { try { const m = JSON.parse(d); if (m.k === 'ping') ws.send(JSON.stringify({ k: 'pong', t: m.t })); if (m.k === 'stats') stats = m; } catch {} });
+    ws.on('message', d => { try { const m = JSON.parse(d); if (m.k === 'ping') ws.send(JSON.stringify({ k: 'pong', t: m.t })); if (m.k === 'got') room.got(m.t); if (m.k === 'stats') { stats = m; if (room.phase === 'play') room.tape?.seen(m, skipped); skipped = 0; } } catch {} });
     return ws.on('close', () => tvs.delete(ws));
   }
   let p = null; const send = s => { if (ws.readyState === 1) ws.send(s); };
