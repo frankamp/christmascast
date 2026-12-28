@@ -8,12 +8,12 @@ const play = (g, until, each = () => {}) => { let t = 0; while (!g.done && !unti
 
 test('the race goes on into the worms, the panic, the mountain, the ice cream, the taxes and graduation', () => {
   for (const n of [1, 5, 12]) { const g = game(n), parts = []; const t = play(g, () => false, () => { assert.equal(g.banner(), null); const k = g.part + (g.part === 'ski' ? g.run : ''); if (parts.at(-1) !== k) parts.push(k); });
-    assert.deepEqual(parts, ['race', 'field', 'panic', 'ski1', 'ski2', 'ski3', 'eat', 'tax', 'grad', ...parts.filter(p => p === 'prize')]); assert.equal(parts.at(-1), 'prize'); console.log(n, 'ostriches', Math.round(t), 's', g.all().map(a => `${a.score}:${a.worms}w${a.cones}c${a.forms}f${Math.round(a.high * 100)}`).join(' ')); assert(t < 260, String(t)); }
+    assert.deepEqual(parts, ['race', 'field', 'panic', 'ski1', 'ski2', 'ski3', 'eat', 'tax', 'grad', ...parts.filter(p => p === 'prize')]); assert.equal(parts.at(-1), 'prize'); console.log(n, 'ostriches', Math.round(t), 's', g.all().map(a => `${a.score}:${a.worms}w${a.cones}c${a.forms}f${Math.round(a.high * 100)}`).join(' ')); assert(t < 290, String(t)); }
 });
-test('every part has its own buttons', () => { const g = game(3), seen = new Set(); play(g, () => false, () => { const p = g.pad(1); seen.add(p.b || p.label || p.type); }); for (const k of ['HOLD TO SPRINT', 'PECK', 'PANIC!', 'SKI!', 'EAT!', 'choice', 'THROW!']) assert(seen.has(k), k); });
+test('every part has its own buttons', () => { const g = game(3), seen = new Set(); play(g, () => false, () => { const p = g.pad(1); seen.add(p.b || p.label || p.type); }); for (const k of ['HOLD TO SPRINT', 'PECK', 'PANIC!', 'SKI!', 'EAT!', 'choice', 'THROW!', 'CELEBRATE!', 'SNIFF THE CONE', 'HUG HER', 'DANCE!']) assert(seen.has(k), k); });
 test('past the line the picture never cuts, and the buttons become move and peck for whoever is over it', () => {
   const g = game(4), k = g.key, pads = new Set(); let was = 0; play(g, () => g.part === 'panic', () => { if (g.part === 'panic') return; assert.equal(g.key, k); assert(g.cam() >= was && g.cam() - was < 60, 'the camera glides'); was = g.cam(); if (g.part === 'race') pads.add(g.all().map(a => g.pad(a.id).type).sort().join()); });
-  assert([...pads].some(p => p.includes('duo') && p.includes('mash')), 'some still race while others eat');
+  assert([...pads].some(p => p.includes('duo') && /mash|button/.test(p)), 'some still race while others eat');
 });
 test('two at one hole compete for one worm, and move goes somewhere else', () => {
   const g = game(2, false); for (const a of g.all()) Object.assign(a, { fin: 1, hole: 0, there: true }); g.go('field', 0); const [a, b] = g.all(), h = g.holes[0]; a.seat = 0; b.seat = 1; for (const x of [a, b]) [x.x, x.y] = g.spot(x);
@@ -42,7 +42,7 @@ test('a cap thrown in the green goes much higher, and then the game is over', ()
 test('nobody touching a phone still gets to the end', () => { const g = game(3, false); const t = play(g, () => false); assert(g.done, g.part); assert(t < 370, String(t)); });
 test('everybody wins something, and a kid gets a special prize', () => {
   for (const n of [1, 3, 12]) { const g = game(n, true, 5 + n); let got = new Set(); play(g, () => g.part === 'tax'); g.act(1, { c: 0 }); play(g, () => g.t > 0 && g.part === 'tax'); const kid = g.P.get(1); kid.wait = 0; g.ask(kid); g.act(1, { c: 3 }); play(g, () => g.part === 'prize'); console.log(n, g.prizes.map(q => `${q.title} (${q.who.length}): ${q.say}`).join(' | '));
-    for (const q of g.prizes) { for (const id of q.who) got.add(id); assert(q.title.length < 32 && q.say.length < 60, q.say); assert(!/NaN|undefined/.test(q.say)); } assert.equal(got.size, n); assert(g.prizes.some(q => q.title.includes('JUST A KID'))); const t = play(g, () => false); assert(g.done && t < 45, String(t)); }
+    for (const q of g.prizes) { for (const id of q.who) got.add(id); assert(q.title.length < 32 && q.say.length < 60, q.say); assert(!/NaN|undefined/.test(q.say)); } assert.equal(got.size, n); assert(g.prizes.some(q => q.title.includes('JUST A KID'))); const t = play(g, () => false); assert(g.done && t < 48, String(t)); }
 });
 test('every room has its own layout, nobody sits on anybody and everybody fits', () => {
   for (let n = 1; n <= 12; n++) { const g = game(n), seen = new Set(); for (const part of ['eat', 'tax', 'grad']) { g.part = part; const l = g.all().map((_, i) => g.seat(i, n)); seen.add(JSON.stringify(l));
@@ -57,3 +57,19 @@ test('skis are never left lying at the edge of the screen', () => {
   const g = game(6), skis = g.objs().length && [], id = o => o[0] > 4000 && o[0] < 5000; play(g, () => g.part === 'eat', () => { if (g.part !== 'ski') return; for (const o of g.objs().filter(id)) skis.push([g.run, g.t, o]); });
   for (const [, t, o] of skis) if (t < 0) assert(o[2] + Math.abs(o[5]) / 2 < 5 || o[2] - Math.abs(o[5]) / 2 > 1275, `waiting in view at ${o[2]}`); g.run = 1; g.part = 'ski'; g.all()[0].fin = 1; assert(!g.objs().some(o => o[0] === 4000 + g.all()[0].id));
 });
+test('over the line there is time to celebrate before any worm shows', () => {
+  const g = game(1, false), [a] = g.all(); a.d = 7590; g.t = 5; play(g, () => a.fin); assert.equal(g.pad(1).label, 'CELEBRATE!'); let up = 0; const t = play(g, () => a.party <= 0, () => { g.act(1, { tap: 0 }); up = Math.max(up, a.z); if (a.party > .6) assert(!g.holes.some(h => h.up > 0)); });
+  assert(t > 3 && up > 40 && a.cheer > 3); assert.equal(g.pad(1).b, 'PECK');
+});
+test('the secrets: a hug, a high five, a sniff, a plant, a dance and flowers', () => {
+  const g = game(2, false), [a, b] = g.all(); a.x = b.x = 700; a.y = b.y = 450; g.mum = 0; g.go('panic', 0); assert.equal(g.pad(1).b, 'HUG HER'); g.act(1, { tap: 1 }); play(g, () => a.hugging <= 0 || a.love > 0); assert(a.love > 0 && a.x < 400); play(g, () => a.hugging <= 0); assert(a.v > 500); assert.equal(g.pad(1).label, 'PANIC!');
+  g.slope([a, b]); g.slope([a, b]); play(g, () => g.canFive(a)); assert.equal(g.pad(1).b, 'HIGH FIVE'); g.act(1, { tap: 1 }); assert(g.wave > 0); assert(!g.canFive(a));
+  g.go('eat', -2); g.act(1, { tap: 0 }); assert.equal(a.nose, 1); assert.equal(a.licks, 0); assert.equal(g.pad(1).type, 'wait');
+  g.go('tax', 0); g.ask(a); g.act(1, { c: 4 }); a.x = 640; a.y = 455; g.step(1 / 30); assert.equal(g.plant, 1); g.step(1 / 30); assert.equal(g.plant, 1, 'one drink at a time');
+  a.loose = false; a.cool = 0; g.go('grad', 0); g.act(1, { tap: 0 }); g.act(1, { tap: 0 }); assert.equal(a.dance, 0, 'a double tap is not a dance'); for (let i = 0; i < 20; i++) g.step(1 / 30); g.act(1, { tap: 0 }); assert.equal(a.dance, 1); assert.equal(a.eggs, 5);
+  play(g, () => g.part === 'prize'); g.prizes[0].who = [2]; g.act(1, { tap: 0 }); assert.equal(g.flowers.length, 1); g.act(2, { tap: 0 }); assert(b.nod > 0); assert(g.prizes.some(q => q.title === 'FOUND THE MOST SECRETS' && q.who[0] === 1));
+});
+test('when every person is running around, the tax office gives up', () => {
+  const g = game(3, false); g.go('tax', 0); const l = g.all(); l.forEach(a => g.ask(a)); l[2].bot = true; g.act(1, { c: 4 }); for (let i = 0; i < 300; i++) g.step(1 / 30); assert.equal(g.part, 'tax', 'somebody is still at a desk'); g.act(2, { c: 4 }); const t = play(g, () => g.part !== 'tax'); assert(t > 6 && t < 9, String(t)); assert.equal(g.part, 'grad');
+});
+test('a hugged mother comes skiing instead of chasing', () => { const g = game(2, false); g.happy = true; g.slope(g.all()); g.t = 1; for (const a of g.all()) a.x = 500; const o = g.objs(), m = o.find(q => q[0] === 1), x = game(2, false); x.slope(x.all()); x.t = 1; for (const a of x.all()) a.x = 500; assert(m[2] > 500); assert(x.objs().find(q => q[0] === 1)[2] < 400); });
