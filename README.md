@@ -41,7 +41,7 @@ To go straight to a TV next time: `npm start -- "Living Room TV"`
 **Everyone for themselves**
 
 - **Snow Tanks:** drive with one thumb, aim and throw with the other. First to 10 wins.
-- **Ostrich Derby:** jump the candy canes and hold to sprint, but do not run out of puff. Two heats.
+- **Ostrich Derby:** jump the candy canes and hold to sprint, but do not run out of puff. Keep hold of your phone at the finish line.
 - **Present Grab:** collect the most presents in a minute. Gold is worth 3. Run from the Grump, who steals them.
 - **Chimney Drop:** your sleigh flies itself. Tap to drop presents into the chimneys below; narrow ones score more, and the star doubles it.
 
