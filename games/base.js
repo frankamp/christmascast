@@ -24,7 +24,7 @@ export class Base {
   pad() { return { type: 'wait', title: 'Watch the TV' }; }
   panel() { return null; }  // text screen instead of the canvas
   scene() { return []; }    // static background, resent when this.key changes
-  objs() { return []; }     // [id, sprite, x, y, angle, size, slot, showName, bar]
+  objs() { return []; }     // [id, sprite, x, y, angle, size, slot, showName, bar, frame, blue bar instead of green]
   cam() { return 0; }       // horizontal scroll, used with bands()
   bands() { return null; }  // [[y, height, speed]]: slices of the background that scroll at their own speed
   orbs() { return []; }     // [owner id, how many, radius, colour slot, angle, spin, another sprite than the bauble]: circling things, placed by picture.js

@@ -39,7 +39,7 @@ export const FUSE = { // each weapon can fuse with two others. pic: what it beco
   shock: { on: 'gumdrop', pic: 'shockdrop', of: ['chain', 'gumdrop'], n: 'Shock drops', d: 'gumdrops burst into a star of lightning' }, flame: { on: 'cane', pic: 'firecane', of: ['cane', 'ember'], n: 'Flaming canes', d: 'canes burn and leave a trail of fire' },
   comet: { on: 'orbit', pic: 'cometball', of: ['orbit', 'ember'], n: 'Comet ring', d: 'baubles turn into fireballs that set enemies alight' },
 };
-const PLAIN = ic => /[^a-z]/.test(ic), GALE = 900, CRASH = .9, FUSE_AT = 2, PICK = 10;
+const NAME = { ginger: 'a gingerbread man', ghost: 'a ghost', snowman: 'a snowman', nut: 'a nutcracker', cracker: 'an exploding cracker', grump: 'the Grump', coal: 'a lump of coal' }, PLAIN = ic => /[^a-z]/.test(ic), GALE = 900, CRASH = .9, FUSE_AT = 2, PICK = 10;
 const W_ = { // weapon numbers by level
   snowball: { cd: .5, n: [1, 1, 2, 2, 3], dmg: [1, 1.4, 1.4, 1.8, 2] }, orbit: { n: [2, 3, 3, 4, 5], R: [78, 84, 98, 104, 112], dmg: [.7, .75, 1.1, 1.2, 1.7] },
   chain: { cd: [1.9, 1.8, 1.7, 1.45, 1.3], n: [3, 4, 4, 5, 7], dmg: [1.1, 1.2, 1.7, 1.8, 2.2] }, cane: { cd: [2.2, 2.1, 2, 1.9, 1.7], n: [1, 1, 2, 2, 3], dmg: [1, 1.5, 1.4, 1.9, 2.1] }, nova: { cd: [3.2, 3.1, 3, 2.5, 2.3], R: [105, 130, 138, 145, 180], dmg: [.8, .9, 1.4, 1.5, 2.1] },
@@ -77,7 +77,8 @@ export class ChristmasSurvivors extends Base {
     const elite = !boss && !near && this.rand() < .02 + i * .006, m = (1 + i * TUNE.grow + i * i * (TUNE.late + TUNE.lateEach * n)) * (elite ? 5 : 1) * (n < 2 ? TUNE.alone : 1), hp = boss ? (TUNE.bossBase + TUNE.bossGrow * i + TUNE.bossLate * n * i * i) * (.45 + .55 * n) * (n < 2 ? TUNE.alone : 1) : F.hp * m;
     this.foes.push({ id: this.nid++, k, boss: !!boss, elite, x, y, vx: 0, vy: 0, hp, top: hp, sp: boss ? 70 + i * 2 : (F.sp + i * 2.6) * (elite ? .85 : 1), r: boss ? 58 : F.r * (elite ? 1.4 : 1), s: boss ? 165 : F.s * (elite ? 1.5 : 1), dmg: boss ? (i > 5 ? 2 : 1) : F.dmg || 1, fly: F.fly || boss, cd: this.r(1, 2.5), wob: this.r(0, 6), slow: 0, burn: 0, bd: 0, bt: 0, by: null, steam: -1, lit: 0, orb: 0, act: 0, fuse: 0, sweet: boss ? 8 : 0, in: blank(), side: this.rand() < .5 ? 1 : -1 });
   }
-  hit(a, n = 1) { if (a.hurt > 0 || a.hp <= 0) return; a.hp = Math.max(0, a.hp - n); a.hurt = .85; if (a.hp <= 0) this.jot(a.p.name, 'went down'); this.e.push([a.hp > 0 ? 'h' : 'x', a.x, a.y, a.slot]); if (a.hp <= 0) this.say(`${a.p.name} is down! Stand close to revive`); }
+  // by: what did it, so that the end of a run can say so
+  hit(a, n = 1, by = 'coal') { if (a.hurt > 0 || a.hp <= 0) return; a.by = NAME[by] || by; a.hp = Math.max(0, a.hp - n); a.hurt = .85; if (a.hp <= 0) this.jot(a.p.name, 'went down, hit by', a.by); else if (a.hp === 1) { this.jot(a.p.name, 'has 1 health left, hit by', a.by); if (!a.bot) this.say(`${a.p.name} has 1 health left!`, 3); } this.e.push([a.hp > 0 ? 'h' : 'x', a.x, a.y, a.slot]); if (a.hp <= 0) this.say(`${a.p.name} is down! Stand close to revive`); }
   // One player's hit on one enemy: family bonuses, then reactions with whatever the enemy is already covered in.
   strike(a, f, d, fam, kx = 0, ky = 0) {
     if (f.hp <= 0) return; const s = a.fam, cold = f.slow > 0, hot = f.burn > 0;
@@ -163,7 +164,10 @@ export class ChristmasSurvivors extends Base {
   step(dt) {
     if (this.pick) { this.pick.t -= dt; if (this.pick.t <= 0) for (const [id, c] of this.pick.m) { const a = this.P.get(id); this.gain(a, this.best(a, c)); } if (this.pick.t <= 0 || !this.pick.m.size) this.pick = null; return; }
     this.clock += dt; if (this.trip) return this.travel(dt); this.st += dt; this.pops = 0; this.noteT -= dt; const l = this.all(), up = l.filter(a => a.hp > 0);
-    if (l.length && !up.length) { this.done = true; return; }
+    if (l.length && !up.length) { // everyone is down: stay on the scene long enough to see it and read why
+      if (!this.lost) { this.lost = .01; const a = l.find(a => a.hurt > 0 && !a.bot) || l.find(a => !a.bot) || l[0]; this.last = `${a.p.name} was hit by ${a.by}`; this.jot('everyone is down,', this.quota + this.foes.length, 'enemies left'); for (const f of [392, 330, 262]) this.e.push(['n', f, 0, 0]); }
+      if ((this.lost += dt) > 4) this.done = true; return;
+    }
     if ((this.fieldT -= dt) <= 0) { this.fieldT = .25; this.field = this.nav.field(up); }
     if (this.quota > 0 && (this.sT -= dt) <= 0) { this.sT = 26 / this.total * this.r(.6, 1.4); const n = this.st < 2 ? 4 : 1 + (this.rand() < .3 ? 2 : 0); for (let i = 0; i < n && this.quota > 0 && this.foes.length < this.cap; i++) { this.quota--; const f = this.L.foes; this.spawn(f[Math.floor(this.rand() * f.length)]); } }
     for (const a of l) { if (a.show.length) this.showing(a, dt); this.player(a, up, dt); }
@@ -234,10 +238,10 @@ export class ChristmasSurvivors extends Base {
       else if (f.cd <= 0) { f.cd = (rage ? 1.9 : 2.8) - lvl * .2; const moves = [['wind', 'summon'], ['ring', 'summon', 'fan'], ['wind', 'fan', 'summon', 'wind'], ['ring', 'wind', 'summon', 'wind', 'fan'], ['spin', 'wind', 'ring', 'summon']][act], m = moves[f.act++ % moves.length];
         if (m === 'wind') { f.wind = .8; this.e.push(['f', f.x, f.y, 0]); } if (m === 'spin') f.spin = 2.4; if (m === 'ring') for (let i = 0, n = Math.round(14 + lvl * 2); i < n; i++) coal(i / n * 6.283 + f.act); if (m === 'fan') for (let i = -3; i <= 3; i++) coal(aim + i * .16, 260); if (m === 'summon') for (let i = 0; i < Math.round((1 + lvl * .7 + this.P.size * .4) * TUNE.summon) && this.foes.length < 6 + lvl * 4 + this.P.size * 2; i++) this.spawn(this.L.foes[i % this.L.foes.length], false, f); }
     } else if (f.k === 'snowman') { const clear = this.nav.sees(f, t, 8); if (clear && d < 340) { sp *= d < 210 ? 1 : .35; const s = d < 210 ? -1 : 0; const nx = x * s - y * f.side, ny = y * s + x * f.side; x = nx; y = ny; } if (clear && f.cd <= 0 && d < 520) { f.cd = 2.3 - this.hard * .06; coal(aim, 205 + this.hard * 6); if (this.hard >= 6) { coal(aim + .2, 205); coal(aim - .2, 205); } } }
-    else if (f.k === 'cracker') { if (f.fuse > 0) { sp = 0; f.fuse -= dt; if (f.fuse <= 0) { f.hp = 0; this.kills++; this.e.push(['x', f.x, f.y, 0], ['N', f.x, f.y, 95]); for (const a of up) if (dist(a, f) < 110) this.hit(a, 2); for (const o of this.foes) if (o !== f && dist(o, f) < 110) this.wound(o, 4 + this.hard); return; } } else if (d < 68) f.fuse = .65; }
+    else if (f.k === 'cracker') { if (f.fuse > 0) { sp = 0; f.fuse -= dt; if (f.fuse <= 0) { f.hp = 0; this.kills++; this.e.push(['x', f.x, f.y, 0], ['N', f.x, f.y, 95]); for (const a of up) if (dist(a, f) < 110) this.hit(a, 2, 'cracker'); for (const o of this.foes) if (o !== f && dist(o, f) < 110) this.wound(o, 4 + this.hard); return; } } else if (d < 68) f.fuse = .65; }
     else if (f.k === 'ghost') { const s = Math.sin(f.wob * 1.4) * .8; const nx = x - y * s, ny = y + x * s; x = nx; y = ny; }
     const m = Math.hypot(x, y) || 1, k = Math.min(1, 7 * dt * (f.rush > 0 ? 3 : 1)); f.vx += (x / m * sp - f.vx) * k; f.vy += (y / m * sp - f.vy) * k; f.x = clamp(f.x + f.vx * dt, 36, W - 36); f.y = clamp(f.y + f.vy * dt, 42, H - 36); if (!f.fly) this.out(f, Math.min(f.r, 24));
-    for (const a of up) if (dist(a, f) < f.r + 16) this.hit(a, f.dmg);
+    for (const a of up) if (dist(a, f) < f.r + 16) this.hit(a, f.dmg, f.k);
   }
   crowd() { const l = this.foes; for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) { const a = l[i], b = l[j], dx = b.x - a.x, dy = b.y - a.y, m = (a.r + b.r) * .85; if (Math.abs(dx) > m || Math.abs(dy) > m) continue; const d = Math.hypot(dx, dy) || 1; if (d < m) { const p = (m - d) / 2 / d, s = a.boss ? 0 : b.boss ? 2 : 1; a.x -= dx * p * s; a.y -= dy * p * s; b.x += dx * p * (2 - s); b.y += dy * p * (2 - s); } } }
   fly(up, dt) {
@@ -264,8 +268,8 @@ export class ChristmasSurvivors extends Base {
     a.dx = bx; a.dy = by; a.in.mx = bx; a.in.my = by; a.in.ax = a.in.ay = 0;
   }
   // --- what everyone sees ---
-  team() { const n = this.won ? ROOMS : this.room - 1; return { score: n, text: this.won ? `You beat the Grump! ${this.kills} enemies defeated` : `You reached level ${Math.floor(this.idx / PER) + 1}, room ${this.idx % PER + 1}. ${this.kills} enemies defeated`, unit: `of ${ROOMS} rooms` }; }
-  msg() { if (this.pick) return `Team level ${this.lv}`; if (this.noteT > 0) return this.note; const lv = `${Math.floor(this.idx / PER) + 1}-${this.idx % PER + 1}`; return this.open ? 'On to the next room' : this.bossRoom ? `${lv}: BOSS` : `${lv}: ${this.quota + this.foes.length > 10 ? 'fight!' : `only ${this.quota + this.foes.length} left`}`; }
+  team() { const n = this.won ? ROOMS : this.room - 1; return { score: n, text: this.won ? `You beat the Grump! ${this.kills} enemies defeated` : `Everyone went down in level ${Math.floor(this.idx / PER) + 1}, room ${this.idx % PER + 1}, with ${this.quota + this.foes.length} left to beat. ${this.kills} enemies defeated`, unit: `of ${ROOMS} rooms` }; }
+  msg() { if (this.lost) return 'Everyone is down'; if (this.pick) return `Team level ${this.lv}`; if (this.noteT > 0) return this.note; const lv = `${Math.floor(this.idx / PER) + 1}-${this.idx % PER + 1}`; return this.open ? 'On to the next room' : this.bossRoom ? `${lv}: BOSS` : `${lv}: ${this.quota + this.foes.length > 10 ? 'fight!' : `only ${this.quota + this.foes.length} left`}`; }
   // Health is drawn over each head and sugar along the top edge, so the top bar can stay still.
   hud() { return [[`Team level ${this.lv}`, '', -1], ...this.all().map(a => [a.p.name, a.hp > 0 ? '' : 'down', a.slot])]; }
   build(a) { return [...Object.keys(a.fu).map(k => FUSE[k].n), ...Object.entries(a.w).map(([k, v]) => `${UP[k].n} ${v}`)].join(', '); }
@@ -275,6 +279,7 @@ export class ChristmasSurvivors extends Base {
     if (this.pick) return { type: 'wait', title: 'Waiting for the others', sub: this.build(a) }; return { type: 'twin', a: 'MOVE', b: 'AIM (or let it auto-fire)' };
   }
   banner() { // the giant level-up screen
+    if (this.lost) { const n = this.quota + this.foes.length; return { id: 'lost', live: true, big: 'EVERYONE IS DOWN!', sub: `${this.last}. ${n} ${n === 1 ? 'enemy' : 'enemies'} left`, t: null, who: [] }; }
     if (this.trip?.hold > 0) return { id: `L${this.room}`, big: this.L.name.toUpperCase(), sub: `Level ${Math.floor(this.idx / PER) + 1} of ${LEVELS.length}`, t: null, who: [] };
     if (!this.pick && this.open && !this.trip && this.room < ROOMS) return { id: `C${this.room}`, live: true, big: this.bossRoom ? 'BOSS BEATEN!' : 'ROOM CLEAR!', sub: this.bossRoom ? `Next: ${LEVELS[Math.floor(this.idx / PER) + 1].name}` : `Next: room ${this.idx % PER + 2} of ${PER}${this.idx % PER + 2 === PER ? ', the boss' : ''}`, t: null, who: [] };
     if (!this.pick) return null; const wait = [...this.pick.m.keys()].map(i => this.P.get(i)).filter(Boolean);
@@ -290,7 +295,8 @@ export class ChristmasSurvivors extends Base {
     const o = []; for (const g of this.gems) o.push([g.id, S.gem, g.x, g.y, 0, 20 + Math.min(16, g.v * 2), 0]); for (const i of this.items) o.push([i.id, S.glow, i.x, i.y, 0, 90, -1], [i.id + .5, S[i.k], i.x, i.y, 0, 44, 0]);
     for (const q of this.fires) o.push([q.id, S.flame, q.x, q.y, Math.sin(this.clock * 9 + q.w) * .15, q.r * 1.5 * Math.min(1, q.t * 2 + .3), 0]); let marks = 0;
     for (const f of this.foes) { if (f.elite || f.wind > 0 || f.fuse > 0) o.push([f.id + .5, S.glow, f.x, f.y, 0, f.s * 2, -1]); o.push([f.id, S[f.k], f.x, f.y, Math.sin(f.wob * 2) * .12, f.s * (f.fuse > 0 ? 1.25 : 1), 0, 0, f.boss || f.elite ? f.hp / f.top : undefined]); if ((f.burn > 0 || f.slow > 0) && marks++ < 20) o.push([f.id + .25, f.burn > 0 ? S.flame : S.flake, f.x + f.s * .3, f.y - f.s * .35, 0, 26, 0]); }
-    for (const a of this.all()) { o.push([a.id, S.elf, a.x, a.y, a.hp > 0 ? 0 : 1.5, 58 * a.face, a.slot, 1, a.hp > 0 ? a.hp / a.max : a.up / 2.5]); if (a.hurt > 0 && a.hp > 0) o.push([a.id + .5, S.ring, a.x, a.y, 0, 66, 0]);
+    // The bar under a fallen elf is blue: it shows how far along the rescue is, not health. An elf on its last health pulses.
+    for (const a of this.all()) { if (a.hp === 1) o.push([a.id + .6, S.glow, a.x, a.y, 0, 120 + Math.sin(this.clock * 12) * 50, -1]); o.push([a.id, S.elf, a.x, a.y, a.hp > 0 ? 0 : 1.5, 58 * a.face, a.slot, 1, a.hp > 0 ? a.hp / a.max : a.up / 2.5, 0, a.hp <= 0]); if (a.hurt > 0 && a.hp > 0) o.push([a.id + .5, S.ring, a.x, a.y, 0, 66, 0]);
       const h = a.show[0]; if (h) { const y = a.y - 70 < 50 ? a.y + 70 : a.y - 70, F = FUSE[h.z]; if (h.t < CRASH) F.of.forEach((k, i) => { const q = h.t * 7 + i * 3.1416, R = 78 * (1 - (h.t / CRASH) ** 3); o.push([a.id + .1 + i * .1, S[ICON[k]], a.x + Math.cos(q) * R, y + Math.sin(q) * R * .6, 0, 54, a.slot]); }); else { const q = h.t - CRASH, z = 74 + 40 * Math.max(0, 1 - q * 5); o.push([a.id + .3, S.glow, a.x, y, 0, z * 2.1, -1], [a.id + .4, S[F.pic], a.x, y, Math.sin(q * 9) * .15, z, 0]); } } }
     this.gales.slice(0, 3).forEach((w, j) => { for (let i = 0; i < 20; i++) { const q = i * .3142 + w.R * .001, R = w.R - i % 3 * 22, x = w.x + Math.cos(q) * R, y = w.y + Math.sin(q) * R; if (x > -20 && x < W + 20 && y > -20 && y < H + 20) o.push([940 + j * 20 + i, i % 2 ? S.flake : S.snowball, x, y, w.R * .01, 40 + i % 3 * 12, 0]); } });
     for (const b of this.bits) o.push([b.id, b.k, b.x, b.y, b.t * 6, 34 * Math.min(1, b.t * 3), 0]);

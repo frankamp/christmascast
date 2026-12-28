@@ -57,11 +57,11 @@ export class Picture {
   // Everything that changed since the last call, as one message. t is the game clock in seconds.
   frame(g, t, events) {
     const t0 = this.t, was = this.was, now = new Map(), own = new Map(), cam = g.cam(), c0 = this.c ?? cam, list = g.objs(); this.n = 0; this.bill = {}; this.cost = 0; for (const e of events) this.event(e, t0);
-    for (const [id, k, x, y, ang, size, slot, name, bar, frame] of list) {
+    for (const [id, k, x, y, ang, size, slot, name, bar, frame, blue] of list) {
       const key = k * 1e8 + id, a1 = Math.atan2(Math.sin(ang), Math.cos(ang)); let p = was.get(key); if (!p || Math.abs(p[0] - x) + Math.abs(p[1] - y) > 110) p = [x, y, a1]; // too far to slide: it jumped
       const d = a1 - p[2], a0 = a1 - Math.atan2(Math.sin(d), Math.cos(d)), s = Math.abs(size), at = [x, y, a1, p[0], p[1]]; now.set(key, at); own.set(id, at);
       this.spr(k, Math.max(0, slot), frame || 0, p[0], p[1], x, y, size, a0, a1, slot === -1 ? -.55 : 1);
-      if (bar >= 0) { this.pay('bars', PRICE.bar); const q = s * .6, m = -21 + 21 * bar; this.solid(this.dark, p[0], p[1] + q, x, y + q, 46, 10, 0, 1); this.solid(this.green, p[0] + m, p[1] + q, x + m, y + q, 42 * bar, 6, 0, 1); }
+      if (bar >= 0) { this.pay('bars', PRICE.bar); const q = s * .6, m = -21 + 21 * bar; this.solid(this.dark, p[0], p[1] + q, x, y + q, 46, 10, 0, 1); this.solid(blue ? this.ice : this.green, p[0] + m, p[1] + q, x + m, y + q, 42 * bar, 6, 0, 1); }
       if (name) this.pay('names', PRICE.name); if (name) this.quad(p[0], p[1] - s * .5 - 9, x, y - s * .5 - 9, 168, 40, 0, 0, slot * 84, 960, 84, 20, 1, 1);
     }
     const full = g.meter?.() ?? null; if (full !== null) this.meter(Math.min(1, full), t0, t);

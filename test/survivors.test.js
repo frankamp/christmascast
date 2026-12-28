@@ -54,3 +54,10 @@ test('a blizzard rolls out from the elf who opened it instead of hitting everyon
   for (let i = 0; i < 10; i++) g.step(1 / 30); assert(near.hp < 1000); assert.equal(far.hp, 1000); for (let i = 0; i < 40; i++) g.step(1 / 30); assert(far.hp < 1000); assert.equal(g.gales.length, 0);
 });
 test('a cleared room says so while the picture keeps moving', () => { const g = team(); g.foes = []; g.quota = 0; g.step(1 / 30); const b = g.banner(); assert.equal(b.big, 'ROOM CLEAR!'); assert(b.live); });
+test('when everyone is down the game says who, by what and how close it was, before it ends', () => {
+  const g = team(), a = g.all()[0]; g.foes = []; g.quota = 0; enemy(g, a.x, a.y); a.hurt = 0; a.hp = 3; g.hit(a, 2, 'nut'); assert.match(g.msg(), /1 health left/); a.hurt = 0; g.hit(a, 2, 'nut'); g.step(1 / 30);
+  assert(!g.done); assert.match(g.banner().sub, /P0 was hit by a nutcracker. 1 enemy left/); for (let i = 0; i < 130; i++) g.step(1 / 30); assert(g.done); assert.match(g.team().text, /Everyone went down in level 1, room 1, with 1 left/);
+});
+test('a rescue bar is blue, a health bar is green, and an elf that cannot be hurt wears a ring', () => {
+  const g = team(2), [a, b] = g.all(), of = p => g.objs().find(o => o[0] === p.id && o[1] === SPR.indexOf('elf')); b.hp = 0; b.up = 1; a.hurt = 1; assert(!of(a)[10]); assert(of(b)[10]); assert(g.objs().some(o => o[1] === SPR.indexOf('ring')));
+});
