@@ -26,3 +26,12 @@ test('levelling up pauses the fight, counts down on the TV and picks for anyone 
   assert.equal(g.clock, at); g.act(1, { c: 0 }); assert.equal(g.pick.m.size, 1); assert.equal(g.banner().who.length, 2);
   for (let i = 0; i < 300; i++) g.step(1 / 30); assert.equal(g.banner(), null); for (const p of [a, b]) assert.equal(Object.values(p.fam).reduce((x, y) => x + y), 2);
 });
+test('a cleared room moves on by itself, whatever the players do, and fallen friends come along', () => {
+  const g = team(3), [a, b] = g.all(); g.foes = []; g.quota = 0; b.hp = 0; let t = 0, wall = 0; while (g.room === 1 && t < 10) { g.step(1 / 30); t += 1 / 30; if (g.trip) wall = Math.max(wall, g.objs().filter(o => o[5] === 760).length); }
+  assert.equal(g.room, 2); assert(t < 4.5, `took ${t}`); assert(b.hp > 0); assert(wall > 0);
+  const s = g.objs().filter(o => o[5] === 760).map(o => o[2]).sort((x, y) => x - y); assert(s[0] - 370 <= 0 && s.at(-1) + 370 >= 1280, 'the snow hides the change of room'); for (let i = 1; i < s.length; i++) assert(s[i] - s[i - 1] < 740);
+  for (let i = 0; i < 60; i++) g.step(1 / 30); assert.equal(g.trip, null); for (const p of g.all()) assert(p.x > 38 && p.x < 300);
+});
+test('a new level is announced, and the fight waits for it', () => {
+  const g = team(2); g.room = 2; g.next(); g.foes = []; g.quota = 0; let seen = null; for (let i = 0; i < 300 && !(seen && !g.trip); i++) { g.step(1 / 30); seen ||= g.banner(); } assert.equal(seen.big, 'TOY FACTORY'); assert.equal(g.banner(), null); assert.equal(g.room, 4);
+});

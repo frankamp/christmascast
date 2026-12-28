@@ -1,5 +1,5 @@
 // Shared pieces for games. A game is a pure simulation: no sockets, no timers, everything driven by step(dt).
-// TV budget: about 25 fps with one opaque canvas, so few moving objects and static backgrounds.
+// What each kind of effect costs the TV is in budget.js, and a test fails if a game's busiest second asks for too much.
 import { W, H } from './tank-sim.js';
 export { W, H };
 // Sprite names become small numbers on the wire. Register them when the module loads; public/sprites.js paints them.

@@ -10,6 +10,7 @@ function poly(A, c, p) { A.fillStyle = c; A.beginPath(); A.moveTo(p[0], p[1]); f
 function line(A, c, w, p) { A.strokeStyle = c; A.lineWidth = w; A.lineCap = A.lineJoin = 'round'; A.beginPath(); A.moveTo(p[0], p[1]); for (var i = 2; i < p.length; i += 2) A.lineTo(p[i], p[i + 1]); A.stroke(); }
 sprite('hull', function (A, c) { box(A, shade(c, .45), 8, 10, 48, 11); box(A, shade(c, .45), 8, 43, 48, 11); box(A, c, 11, 19, 42, 26); box(A, shade(c, .85), 46, 22, 7, 20); box(A, '#fff', 11, 19, 6, 26); }, { per: 12 });
 sprite('turret', function (A, c) { box(A, shade(c, .6), 30, 26, 32, 12); box(A, shade(c, .95), 30, 28, 31, 8); dot(A, shade(c, .5), 32, 32, 13); dot(A, c, 32, 32, 11); dot(A, '#fff', 32, 32, 4); }, { per: 12 });
+sprite('drift', function (A) { A.fillStyle = '#fff'; A.fillRect(0, 0, 64, 64); });
 sprite('snowball', function (A) { dot(A, '#33506e', 32, 32, 30); dot(A, '#fff', 32, 32, 23); });
 sprite('ring', function (A) { A.strokeStyle = '#fff'; A.lineWidth = 4; A.beginPath(); A.arc(32, 32, 28, 0, 7); A.stroke(); });
 sprite('elf', function (A, c) { dot(A, 'rgba(30,50,80,.25)', 32, 59, 17, 4); box(A, '#5b3a24', 21, 52, 9, 7); box(A, '#5b3a24', 34, 52, 9, 7); poly(A, c, [18, 53, 24, 33, 40, 33, 46, 53]); box(A, '#3a2a20', 20, 44, 24, 4); dot(A, '#f5cfa8', 32, 27, 11); poly(A, c, [19, 23, 30, 2, 45, 23]); box(A, '#fff', 18, 20, 28, 6); dot(A, '#fff', 30, 4, 4); dot(A, '#222', 28, 29, 1.8); dot(A, '#222', 36, 29, 1.8); }, { per: 12 });

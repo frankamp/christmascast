@@ -1,6 +1,7 @@
 // Everything around the games: joining, voting, readying up, campaigns and the shared scoreboard.
 import { GAMES, SPR } from './games/index.js';
 import { Picture } from './picture.js';
+import { PRICE, LIMIT } from './budget.js';
 const POINTS = [10, 7, 5, 4, 3, 2], ELVES = ['Jingle', 'Tinsel', 'Nutmeg', 'Figgy'], MAX = 12;
 // Campaigns need at least three different games to be worth playing.
 // Co-op games score nothing, so they are left out.
@@ -13,7 +14,7 @@ export const OPTIONS = [...GAMES.map(g => ({ id: g.id, name: g.name, how: g.how,
 export class Room {
   constructor({ store = {}, ratings = {}, records = {}, save = () => {}, tv = () => {}, rand = Math.random } = {}) {
     Object.assign(this, { store, ratings, records, save, tv, rand }); // store: token -> {name, points, wins, played, campaigns, games}
-    this.players = new Map(); this.nextId = 1; this.phase = 'hub'; this.t = null; this.game = null; this.meta = null; this.camp = null; this.result = null; this.cache = {}; this.now = 0; this.last = null; this.pic = new Picture(SPR); this.heard = {};
+    this.players = new Map(); this.nextId = 1; this.phase = 'hub'; this.t = null; this.game = null; this.meta = null; this.camp = null; this.result = null; this.cache = {}; this.now = 0; this.last = null; this.pic = new Picture(SPR); this.heard = {}; this.snd = []; this.talk = 0; this.load = 0;
   }
   on() { return [...this.players.values()].filter(p => p.send); }
   join(token, name, send) {
@@ -125,13 +126,13 @@ export class Room {
       this.put(this.cache, 'names', { k: 'names', n: names }, this.tv);
       const panel = g.panel(); this.put(this.cache, 'panel', { k: 'panel', p: panel }, this.tv);
       if (!panel && this.cache.scene !== g.key) { this.cache.scene = g.key; this.pic.clear(this.now); this.tv(JSON.stringify({ k: 'scene', ops: g.scene(), bands: g.bands(), snow: g.snowfall() })); }
-      if (!(this.cache.barAt > this.now - .4)) { const t = g.left(); if (this.put(this.cache, 'bar', { k: 'bar', time: t === null ? null : Math.max(0, Math.ceil(t)), msg: g.msg(), items: g.hud() }, this.tv)) this.cache.barAt = this.now; }
+      if (!(this.cache.barAt > this.now - .4)) { const t = g.left(); if (this.put(this.cache, 'bar', { k: 'bar', time: t === null ? null : Math.max(0, Math.ceil(t)), msg: g.msg(), items: g.hud() }, this.tv)) { this.cache.barAt = this.now; this.talk += PRICE.text; } }
       this.put(this.cache, 'ban', { k: 'ban', b: ban }, this.tv);
       if (g.ink) { this.tv(JSON.stringify({ k: 'ink', ...g.ink })); g.ink = null; }
-      const e = g.e; g.e = [];
-      if (!panel && !ban) this.tv(this.pic.frame(g, this.now, e)); else this.pic.t = this.now; // under giant text the picture stands still
+      const e = g.e; g.e = []; this.talk *= .967; // talk: sounds and texts, fading over about a second
+      if (!panel && !ban) this.tv(this.pic.frame(g, this.now, e)); else this.pic.t = this.now; this.load = (this.pic.cost + this.talk) / LIMIT; // under giant text the picture stands still
       const snd = e.filter(v => v[0] === 'n' || !(this.heard[v[0]] > this.now - .12) && (this.heard[v[0]] = this.now)).map(v => v[0] === 'n' ? v[1] : v[0]); // each kind of sound at most eight times a second
-      if (snd.length) this.tv(JSON.stringify({ k: 'snd', s: snd }));
+      this.snd.push(...snd); if (this.snd.length && !(this.sndAt > this.now - .1)) { this.tv(JSON.stringify({ k: 'snd', s: [...new Set(this.snd)].sort() })); this.snd = []; this.sndAt = this.now; this.talk += PRICE.sound; } // starting a sound is slow on the TV, so those within a tenth of a second go together and are played as one
     }
     for (const p of this.on()) {
       const a = g?.P.get(p.id);

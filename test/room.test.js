@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import { W, H, SPR } from '../games/base.js';
 import { Nav, hits } from '../games/nav.js';
 import { Picture, layout, HEAD, QUAD, WAVE } from '../picture.js';
+import { LIMIT, HEAVY } from '../budget.js';
 import { Room, OPTIONS, CAMPAIGNS } from '../room.js';
 const has = id => GAMES.some(g => g.id === id), skip = !has('quiz') && 'needs candidates/';
 const DT = 1 / 30, rng = (s = 11) => () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -26,7 +27,7 @@ for (const g of GAMES) for (const n of [g.min, 3, 12]) test(`${g.id} with ${n} f
   const secs = run(room, ps, () => room.phase !== 'play', 900, rand); assert.equal(room.phase, 'result');
   if (g.coop) { assert(Number.isFinite(room.coop.score)); assert.deepEqual(room.store, {}); console.log(g.id, room.coop.text); } else assert(room.result.length >= n); for (const r of room.result) assert(Number.isFinite(r.score));
   let most = 0; for (const b of tv) { if (typeof b === 'string') { JSON.parse(b); continue; } const n = b.readUInt16LE(20); most = Math.max(most, n); assert.equal(b.length, HEAD + Math.ceil((n * QUAD + (b.readUInt16LE(22) + b.readUInt16LE(24)) * WAVE) / 256) * 256); }
-  for (const o of seen) assert(o.slice(0, 7).every(Number.isFinite) && o[2] > -200 && o[2] < W + 200 && o[3] > -200 && o[3] < H + 200, JSON.stringify(o));
+  for (const o of seen) { const far = Math.max(200, Math.abs(o[5]) / 2 + 40); assert(o.slice(0, 7).every(Number.isFinite) && o[2] > -far && o[2] < W + far && o[3] > -far && o[3] < H + far, JSON.stringify(o)); }
   console.log(g.id, 'players', n, 'secs', Math.round(secs), 'max quads', most);
 });
 test('every sprite a published game uses is in public/sprites.js', { skip: GAMES.some(g => g.candidate) && 'checked without candidates/' }, () => { const src = fs.readFileSync(new URL('../public/sprites.js', import.meta.url), 'utf8'); for (const n of SPR) assert(src.includes(`sprite('${n}'`), n); });
@@ -62,10 +63,14 @@ test('leaving, coming back and joining mid-game', { skip }, () => {
 });
 test('everyone leaving resets the room', { skip }, () => { const { room, ps } = party(2, 2); room.start('c5'); ps.forEach(p => room.drop(p)); for (let i = 0; i < 700; i++) room.step(DT); assert.equal(room.phase, 'hub'); assert.equal(room.camp, null); });
 test('the picture carries where things were and are, and says so in the chip\'s own units', () => {
-  const pic = new Picture(SPR), k = SPR.indexOf('elf'), g = { objs: () => o, cam: () => 5, orbs: () => [], rings: () => [[9, 9, 50]] }; let o = [[1, k, 100, 200, 3.1, 58, 2, 1, .5]];
+  const pic = new Picture(SPR), k = SPR.indexOf('elf'), g = { objs: () => o, cam: () => 5, orbs: () => [], rings: () => [[9, 9, 50]], snowfall: () => 0, bands: () => null }; let o = [[1, k, 100, 200, 3.1, 58, 2, 1, .5]];
   pic.frame(g, .1, []); o = [[1, k, 110, 190, -3.1, -58, 2, 1, .5], [2, k, 50, 50, 0, 20, 0]]; const b = pic.frame(g, .2, [['x', 7, 8, 0], ['L', [0, 0, 100, 0]]]), q = (i, j) => b.readInt16LE(HEAD + i * QUAD + j * 2);
   assert.deepEqual([b.readUInt32LE(4), b.readUInt32LE(8), b.readFloatLE(16), b.readUInt16LE(22), b.readUInt16LE(24)], [100, 200, 5, 1, 1]);
   assert.deepEqual([0, 1, 2, 3, 4, 5].map(j => q(0, j)), [1600, 3200, 1760, 3040, -928, 928]); assert(Math.abs(q(0, 6) - q(0, 7)) < 500, 'turns the short way'); assert.deepEqual([q(4, 0), q(4, 2)], [800, 800]); // sprite, bar, bar, name, then the newcomer
   o = [[1, k, 900, 190, 0, 58, 2]]; const c = pic.frame(g, .3, []); assert.equal(c.readInt16LE(HEAD), 14400, 'a jump does not slide');
 });
 test('sprites do not share cells in the atlas', () => { const { cells } = layout(SPR); let at = 0; for (const [a, per, f] of cells) { assert.equal(a, at); at += (per || 1) * f; } assert(at <= 480); });
+test('no game asks for more than the TV can draw, even at its busiest with 8 players', () => {
+  for (const g of GAMES) { const { room } = party(8, 3); room.start(g.id); room.play(); for (const a of room.game.all()) a.bot = true; let sum = 0, n = 0, most = 0; for (let i = 0; i < 30 * 400 && room.phase === 'play'; i++) { room.step(DT); if (room.game) { sum += room.load - (sum / 30 || 0); most = Math.max(most, sum / 30); n++; } } // the fullest second of the match
+    console.log(g.id, 'busiest second:', Math.round(most * 100) + '% of the budget'); assert(Number.isFinite(most) && most * LIMIT <= HEAVY, `${g.id} costs ${Math.round(most * LIMIT)} us, the most allowed is ${HEAVY}`); }
+});

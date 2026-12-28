@@ -5,3 +5,4 @@ data/
 candidates/
 lab/dots/
 lab/tanks-classic/
+bench/results.jsonl

@@ -2,8 +2,7 @@
 *{box-sizing:border-box}html,body{margin:0;height:100%;background:#0b1730;overflow:hidden;color:#fff;font-family:sans-serif}
 #stage{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0}
 #c{position:absolute;left:0;top:60px;width:1280px;height:660px}
-#bar{position:absolute;left:0;top:0;width:1280px;height:60px;background:#0b1730;padding:0 20px;display:flex;align-items:center;font-size:22px;font-weight:bold;white-space:nowrap;overflow:hidden}
-#bar .m{margin-right:26px;color:#ffe08a}#bar .s{margin-right:18px}#bar .t{margin-left:auto;font-size:30px;padding-left:20px}#fps{position:absolute;right:3px;top:0;font-size:10px;color:#567}
+#bar{position:absolute;left:0;top:0;width:1280px;height:60px;background:#0b1730}#fps{position:absolute;right:3px;top:0;font-size:10px;color:#567}
 #ui{position:absolute;left:0;top:0;width:1280px;height:720px;background:#0f2145;padding:24px 32px}#ui.play{top:60px;height:660px}
 h1{margin:0;font-size:44px;color:#ffe08a}h2{margin:0 0 10px;font-size:26px;color:#ffe08a}.row{display:flex}.sub{font-size:24px;color:#c5d6f2}.big{font-size:52px;line-height:1.2}
 .side{width:300px;margin-right:28px}.side h1{font-size:38px}.side img{width:230px;display:block;background:#fff;margin:10px 0}.url{font-size:21px;font-weight:bold;margin-bottom:12px}
@@ -16,12 +15,12 @@ table{border-collapse:collapse;font-size:27px}td{padding:5px 26px 5px 0;font-wei
 #paper{background:#fff;display:block;margin:10px auto 0;border-radius:8px}.hide{display:none!important}
 #ban{position:absolute;left:0;top:60px;width:1280px;height:660px;background:rgba(11,23,48,.86);text-align:center;padding-top:50px}#ban .w{font-size:130px;line-height:170px;height:170px;font-weight:bold;color:#ffd24a;white-space:nowrap;transform-origin:50% 50%}
 #ban .p{font-size:44px;font-weight:bold}#ban .c{font-size:170px;line-height:190px;font-weight:bold;color:#fff}#ban .c.low{color:#ff5a4f}#ban .g{font-size:26px;font-weight:bold;padding:0 40px}#ban .g span{display:inline-block;margin:4px 14px}
-</style></head><body><div id="stage"><canvas id="c" width="640" height="330"></canvas><div id="bar"></div><div id="ui"></div><div id="left"></div><div id="ban" class="hide"></div><div id="fps"></div></div>
+</style></head><body><div id="stage"><canvas id="c" width="640" height="330"></canvas><canvas id="bar"></canvas><div id="ui"></div><div id="left"></div><div id="ban" class="hide"></div><div id="fps"></div></div>
 <script src="/sprites.js"></script><script src="/candidates.js"></script><script>
 // Written for the old Chrome builds inside Chromecasts. Measured there: getting pixels to the screen is the
 // bottleneck, not sprites. So the game is one opaque WebGL canvas at half size with nothing on top of it.
 function $(i){return document.getElementById(i);}
-var err='',build=null,ws,options=[],joinUrl='',names=[],snaps=[],off=null,scene=null,frames=[],rtts=[],drops=0,start=Date.now(),phase='',panel=null,canvasOn=false,DELAY=60,work={d:0,m:0,n:0};
+var err='',build=null,ws,options=[],joinUrl='',names=[],snaps=[],off=null,scene=null,frames=[],rtts=[],drops=0,start=Date.now(),phase='',panel=null,canvasOn=false,DELAY=60,work={d:0,m:0,n:0,t:0,c:0,x:0};
 window.onerror=function(m,s,l){err=String(m)+' @'+l;};
 function now(){return performance.now();}
 function fit(){var s=Math.min(innerWidth/1280,innerHeight/720);$('stage').style.transform=innerWidth===1280&&innerHeight===720?'none':'translate('+(innerWidth-1280*s)/2+'px,'+(innerHeight-720*s)/2+'px) scale('+s+')';}
@@ -38,7 +37,7 @@ function fixed(a){var b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bu
 // The first Chromecasts have a Vivante GC1000: no instancing, and feeding it a corner list every frame was the slowest step
 // left. But its vertex shaders can read textures. So each message is handed over untouched as a small image, 64 pixels wide,
 // and the chip looks up every sprite in it. The corner lists below are made once and never change.
-var PQ,PW,PR,PB,PS,square,cornerB,ringB,flakes,index,data=[],turn=0,MAXQ=3000,MAXP=200;
+var PQ,PW,PR,PB,PS,square,cornerB,flakes,index,data=[],turn=0,MAXQ=3000,MAXP=200;
 if(gl){(function(){
  if(!gl.getParameter(gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS))err='no vertex textures';
  var look='uniform sampler2D D;uniform float f,base;vec4 T(float i){return floor(texture2D(D,vec2((mod(i,64.)+.5)/64.,(floor(i/64.)+.5)/512.))*255.+.5);}vec2 U(float i){vec4 t=T(i);return t.xz+t.yw*256.;}vec2 S(float i){vec2 v=U(i);return v-65536.*step(32768.,v);}';
@@ -49,17 +48,16 @@ if(gl){(function(){
  // Sparks: six squares flying out from one record. Rings: a fixed shape, a wide glow and a bright core, whose empty middle costs nothing.
  PW=program(look+'attribute vec3 a;varying float k;void main(){float n=floor((a.z+.5)/6.),i=base+n*5.,h=(a.z-n*6.)*1.0472;vec2 R=S(i+1.),z=S(i+2.),w=S(i+3.)/32767.,l=S(i+4.),v=vec2(cos(h),sin(h))*mix(R.x,R.y,f)/16.;vec2 p=S(i)/16.+vec2(v.x*w.x-v.y*w.y,v.x*w.y+v.y*w.x)+a.xy*mix(z.x,z.y,f)/16.;k=mix(l.x,l.y,f)/32767.;'+place+'}',
   'varying float k;void main(){gl_FragColor=vec4(vec3(abs(k)),max(k,0.));}',['a']);
- PR=program('attribute vec4 a;uniform vec4 r;varying float k;void main(){vec2 p=r.xy+a.xy*(r.z+a.z);k=a.w*r.w;'+place+'}','varying float k;void main(){gl_FragColor=vec4(vec3(k),0.);}',['a']);
+ PR=program(look+'uniform vec2 beam;attribute vec3 a;varying vec2 u;varying float k;void main(){float n=floor((a.z+.5)/32.),i=base+n*5.,h=(a.z-n*32.+a.x+.5)*.19635;vec2 R=S(i+1.),l=S(i+4.),p=S(i)/16.+vec2(cos(h),sin(h))*(mix(R.x,R.y,f)/16.+a.y*18.);u=beam+vec2(0.,a.y*63./1024.);k=mix(l.x,l.y,f)/32767.;'+place+'}','varying vec2 u;varying float k;uniform sampler2D t;void main(){gl_FragColor=vec4(texture2D(t,u).rgb*k,0.);}',['a']);
  PB=program('attribute vec2 a;uniform vec4 r;varying vec2 u;void main(){vec2 q=a+.5,p=r.xy+q*r.zw;u=vec2(q.x,p.y/660.);'+place+'}','varying vec2 u;uniform sampler2D t;void main(){gl_FragColor=texture2D(t,u);}',['a']);
  // Falling snow: the vertex shader works out each flake from the time.
  PS=program('attribute vec3 a;uniform float t;void main(){vec2 p=vec2(mod(a.x+sin(t*.0008+a.z*9.)*40.-t*.03*a.z,1280.),mod(a.y+t*(.03+.09*a.z),660.));gl_PointSize=1.+a.z*2.5;'+place+'}','void main(){gl_FragColor=vec4(1.);}',['a']);
  var i,j,l=[],C=[[-1,-1],[1,-1],[-1,1],[1,1]];square=fixed([-.5,-.5,.5,-.5,-.5,.5,.5,.5]);
  for(i=0;i<MAXQ;i++)C.forEach(function(q){l.push(q[0]/2,q[1]/2,i);});cornerB=fixed(l);l=[]; // which corner, and of which sprite
- [[9,.35],[3,.9]].forEach(function(w){for(i=0;i<36;i++)[[i,-1],[i+1,-1],[i,1],[i+1,1]].forEach(function(q){l.push(Math.cos(q[0]*Math.PI/18),Math.sin(q[0]*Math.PI/18),q[1]*w[0],w[1]);});});ringB=fixed(l);l=[];
  for(i=0;i<MAXQ;i++)l.push(i*4,i*4+1,i*4+2,i*4+2,i*4+1,i*4+3);index=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,index);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(l),gl.STATIC_DRAW);l=[];
  for(i=0;i<2000;i++)l.push(Math.random()*1280,Math.random()*660,Math.random());flakes=fixed(l);
  for(i=0;i<3;i++){data.push(gl.createTexture());gl.bindTexture(gl.TEXTURE_2D,data[i]);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,64,512,0,gl.RGBA,gl.UNSIGNED_BYTE,null);[[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE],[gl.TEXTURE_MIN_FILTER,gl.NEAREST],[gl.TEXTURE_MAG_FILTER,gl.NEAREST]].forEach(function(p){gl.texParameteri(gl.TEXTURE_2D,p[0],p[1]);});} // take turns, so the chip is never made to wait for one it is still reading
- [PQ,PW].forEach(function(P){gl.useProgram(P.p);gl.uniform1i(P.D,1);}); // the message is always texture 1, pictures texture 0
+ [PQ,PW,PR].forEach(function(P){gl.useProgram(P.p);gl.uniform1i(P.D,1);}); // the message is always texture 1, pictures texture 0
  gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.viewport(0,0,640,330);
 })();}else err='no WebGL';
 var using=0;function use(P,n){gl.useProgram(P.p);for(;using<n;using++)gl.enableVertexAttribArray(using);while(using>n)gl.disableVertexAttribArray(--using);}
@@ -67,10 +65,14 @@ function shape(b,n){gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.vertexAttribPointer(0,n,
 function tex(src,t){if(!gl)return null;t=t||gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src);
  [[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE],[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR]].forEach(function(p){gl.texParameteri(gl.TEXTURE_2D,p[0],p[1]);});return t;}
 function paint(A,name,slot,frame){var f=PAINT[name];if(f)f(A,COL[slot%12],slot,frame||0);}
+// A strip of light: the middle covers what is behind, the edges only add to it. No canvas can paint that, so it is written byte by byte.
+var beam=0;function beamCell(){var b=new Uint8Array(16384);for(var y=0;y<64;y++){var d=Math.abs(y-31.5)/32*9,c=Math.max(0,Math.min(1,4-d)),e=Math.max(0,Math.min(1,9.5-d)),v=Math.round(255*Math.max(c,.4*e));for(var x=0;x<64;x++){var o=(y*64+x)*4;b[o]=b[o+1]=b[o+2]=v;b[o+3]=Math.round(255*c);}}
+ gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.texSubImage2D(gl.TEXTURE_2D,0,beam%32*64,Math.floor(beam/32)*64,64,64,gl.RGBA,gl.UNSIGNED_BYTE,b);}
 function buildAtlas(m){var A=atlas.getContext('2d');atlas.width=2048;atlas.height=1024;A.clearRect(0,0,2048,1024);
- m.names.forEach(function(name,i){var c=m.cells[i],n=c[0],f=name[0]==='#'?function(A){box(A,name,0,0,64,64);}:PAINT[name];if(!f){err='no sprite '+name;return;}
-  for(var s=0;s<(c[1]||1);s++)for(var q=0;q<c[2];q++,n++){A.save();A.translate(n%32*64,Math.floor(n/32)*64);A.beginPath();A.rect(0,0,64,64);A.clip();f(A,COL[s%12],s,q);A.restore();}});
- tA=tex(atlas,tA);atlas.width=atlas.height=1;paintNames();} // the chip has its own copy now: give back 8 MB
+ m.names.forEach(function(name,i){var c=m.cells[i],n=c[0];if(name==='*beam'){beam=n;return;}var f=name[0]==='#'?function(A){box(A,name,0,0,64,64);}:PAINT[name];if(!f){err='no sprite '+name;return;}
+  for(var s=0;s<(c[1]||1);s++)for(var q=0;q<c[2];q++,n++){A.save();A.translate(n%32*64,Math.floor(n/32)*64);A.beginPath();if(name[0]==='#')A.rect(0,0,64,64);else A.rect(1,1,62,62);A.clip();f(A,COL[s%12],s,q);A.restore();}});
+ // Shrunken copies of every sprite: this chip is slow at shrinking a big picture on the fly, and small sprites shimmer less too.
+ tA=tex(atlas,tA);beamCell();gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_NEAREST);atlas.width=atlas.height=1;paintNames();} // the chip has its own copy now: give back 8 MB
 function paintNames(){var A=label.getContext('2d');A.clearRect(0,0,1024,64);A.font='bold 13px sans-serif';A.textAlign='center';A.textBaseline='middle';A.lineJoin='round';A.lineWidth=3;A.strokeStyle='#000';
  for(var i=0;i<12;i++)if(names[i]){A.strokeText(names[i],i*84+42,10,78);A.fillStyle=COL[i];A.fillText(names[i],i*84+42,10,78);}
  if(gl&&tA){gl.bindTexture(gl.TEXTURE_2D,tA);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.texSubImage2D(gl.TEXTURE_2D,0,0,960,gl.RGBA,gl.UNSIGNED_BYTE,label);}}
@@ -82,7 +84,7 @@ function setScene(m){var g=bg.getContext('2d'),again=m;scene=m;g.setTransform(1,
  if(gl)tB=tex(bg,tB);snaps=[];off=null;shown=null;check=2;}
 var prev=0,shown=null;
 function draw(ts){requestAnimationFrame(draw);if(!canvasOn||ban||!gl||!scene||!tA||!snaps.length){prev=0;return;}
- if(prev){frames.push(ts-prev);if(frames.length>150)frames.shift();}prev=ts;var T=now();
+ if(prev){work.t+=ts-prev;work.c++;work.x=Math.max(work.x,ts-prev);frames.push(ts-prev);if(frames.length>150)frames.shift();}prev=ts;var T=now();
  while(snaps.length>1&&snaps[0].t1<ts-off-DELAY)snaps.shift(); // the first message that has not finished playing
  var s=snaps[0],f=s.t1>s.t0?Math.max(0,Math.min(1,(ts-off-DELAY-s.t0)/(s.t1-s.t0))):1,cam=s.c0+(s.c1-s.c0)*f;
  if(s!==shown){shown=s;turn=(turn+1)%3;gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,data[turn]);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);if(s.b.byteLength>32)gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,64,(s.b.byteLength-32)/256,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(s.b,32));gl.activeTexture(gl.TEXTURE0);}
@@ -94,7 +96,7 @@ function draw(ts){requestAnimationFrame(draw);if(!canvasOn||ban||!gl||!scene||!t
  gl.enable(gl.BLEND);
  if(s.q){gl.bindTexture(gl.TEXTURE_2D,tA);use(PQ,1);shape(cornerB,3);gl.uniform1f(PQ.f,f);gl.drawElements(gl.TRIANGLES,s.q*6,gl.UNSIGNED_SHORT,0);}
  if(s.p){use(PW,1);shape(cornerB,3);gl.uniform1f(PW.f,f);gl.uniform1f(PW.base,s.q*6+s.w*5);gl.drawElements(gl.TRIANGLES,s.p*36,gl.UNSIGNED_SHORT,0);}
- if(s.w){use(PR,1);shape(ringB,4);for(var i=0,z=new Int16Array(s.b,32+s.q*24);i<s.w;i++){var o=i*10;gl.uniform4f(PR.r,z[o]/16,z[o+1]/16,(z[o+2]+(z[o+3]-z[o+2])*f)/16,(z[o+8]+(z[o+9]-z[o+8])*f)/32767);gl.drawElements(gl.TRIANGLES,432,gl.UNSIGNED_SHORT,0);}}
+ if(s.w){gl.bindTexture(gl.TEXTURE_2D,tA);use(PR,1);shape(cornerB,3);gl.uniform1f(PR.f,f);gl.uniform1f(PR.base,s.q*6);gl.uniform2f(PR.beam,(beam%32*64+32)/2048,(Math.floor(beam/32)*64+32)/1024);gl.drawElements(gl.TRIANGLES,s.w*192,gl.UNSIGNED_SHORT,0);} // all rings together, 32 pieces each
  work.d+=now()-T;work.n++;}
 requestAnimationFrame(draw);
 function picture(b){var h=new DataView(b),o,t=h.getUint32(8,true);o=now()-t;off=off===null||Math.abs(o-off)>1000?o:o<off?o:off+(o-off)*.01;
@@ -110,6 +112,8 @@ var SOUNDS={k:[.06,function(o){boom(o,900,.06,.05);}],N:[.3,function(o){boom(o,5
 [392,494,523,587,659,784,880].forEach(function(f){SOUNDS[f]=[.4,function(o){tone(o,f,0,.4,.2);}];});
 function bake(k,then){var q=SOUNDS[k]||[.4,function(o){tone(o,k,0,.4,.2);}],o=new OfflineAudioContext(1,Math.ceil(ac.sampleRate*q[0]),ac.sampleRate);q[1](o);o.startRendering().then(function(b){baked[k]=b;if(then)then();});}
 if(ac)Object.keys(SOUNDS).forEach(function(k){bake(k);});
+function together(l){if(l.length<2)return sound(l[0]);if(!ac)return;var key=l.join('+'),n=0,i;if(!baked[key]){for(i=0;i<l.length;i++){if(!baked[l[i]])return l.forEach(sound);n=Math.max(n,baked[l[i]].length);}
+ var b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);l.forEach(function(k){var q=baked[k].getChannelData(0);for(i=0;i<q.length;i++)d[i]+=q[i];});baked[key]=b;}sound(key);} // each mix is made the first time it is needed
 function sound(k){if(!ac||ac.state!=='running')return;if(!baked[k])return bake(k,function(){sound(k);});var s=ac.createBufferSource();s.buffer=baked[k];s.connect(ac.destination);s.start();}
 
 // --- screens ---
@@ -118,7 +122,7 @@ function side(m){return el('div','side',null,[el('h1','','ChristmasCast'),(funct
 function table(rows){return el('table','',null,rows.map(function(r){return el('tr','',null,r.c.map(function(c,i){return tint(el('td',i?'r':'',c),i?-1:r.slot);}));}));}
 function campText(c){return 'Campaign: game '+(c.i+1)+' of '+c.n+(c.per>1?', match '+c.match+' of '+c.per:'');}
 function room(m){if(m.phase!==phase){if(m.phase==='intro'||m.phase==='final')sound('jingle');if(phase==='play'){panel=null;scene=null;}setBan(null);phase=m.phase;}
- if(phase==='play'){show(!panel);if(m.skip)$('bar').dataset.skip=m.skip+'/'+m.need;return;}
+ if(phase==='play'){show(!panel);return;}
  var u=$('ui'),main;u.textContent='';show(false);
  if(phase==='hub')main=el('div','',null,[el('h2','',m.players.length?'Vote on your phone, then lock it in':'Scan the code to join'),el('div','grid',null,options.map(function(o){var v=m.votes[o.id]||0,r=m.rated[o.id];
    return el('div','tile'+(v?' v':'')+(o.camp?' camp':''),null,[v?el('span','n',v+(v>1?' votes':' vote')):null,el('b','',o.name),el('small','',o.camp?o.how:o.coop&&m.records[o.rec]?'Team best: '+m.records[o.rec]:r?r[0]+' keep, '+r[1]+' drop':m.champs[o.id]?'Champion: '+m.champs[o.id]:o.candidate?'New: try me!':o.min>1?o.min+'+ players':''),o.coop?el('small','',' Co-op'):null]);})),
@@ -144,14 +148,21 @@ function setBan(b){var was=ban;ban=b;var d=$('ban');if(!b){d.className='hide';d.
  if(!was||was.id!==b.id){d.textContent='';var w=el('div','w','');d.appendChild(w);d.appendChild(el('div','p',b.sub));d.appendChild(el('div','c',''));d.appendChild(el('div','g',''));grow(w,b,1);}
  var c=d.querySelector('.c');c.textContent=b.t;c.className='c'+(b.t<=3?' low':'');var g=d.querySelector('.g');g.textContent='';b.who.forEach(function(p){g.appendChild(tint(el('span','',p[0]+(p[2]?': '+p[2]:' is choosing...')),p[1]));});}
 function grow(w,b,n){if(!ban||ban.id!==b.id||!w.parentNode)return;w.textContent=b.big.slice(0,n);w.style.transform='none';var r=document.createRange();r.selectNodeContents(w);var s=r.getBoundingClientRect().width/($('stage').getBoundingClientRect().width/1280),k=Math.min(1.15,1200/Math.max(1,s));w.style.transform='scale('+k+')';if(n<b.big.length)setTimeout(function(){grow(w,b,n+1);},70);}
-// Text is expensive here: the page is drawn at 1080p. So only words that changed are touched.
-function bar(m){var b=$('bar'),l=[];if(m.msg)l.push(['m',m.msg,-1]);m.items.forEach(function(i){l.push(['s',i[0]+(i[1]===''?'':' '+i[1]),i[2]]);});if(m.time!==null)l.push(['t',String(m.time),-1]);
- l.forEach(function(w,i){var e=b.children[i];if(!e){e=el('span');b.appendChild(e);}if(e.className!==w[0])e.className=w[0];if(e.textContent!==w[1])e.textContent=w[1];if(e.c!==w[2]){e.c=w[2];e.style.color=w[2]>=0?COL[w[2]]:'';}});while(b.children.length>l.length)b.removeChild(b.lastChild);}
+// The bar is one picture at the screen's own resolution, painted again only when a word in it changes. As ordinary text it
+// cost 3 ms of every frame on a Chromecast, even when nothing changed. The small number in the corner is the speed.
+var barWas='',speed='';
+function bar(m){var b=$('bar'),g=b.getContext('2d',{alpha:false}),d=window.devicePixelRatio||1,z=JSON.stringify([m.msg,m.items,m.time,d]),x=20;if(z===barWas)return;barWas=z;
+ if(b.width!==Math.round(1280*d)){b.width=Math.round(1280*d);b.height=Math.round(60*d);}
+ g.setTransform(d,0,0,d,0,0);g.fillStyle='#0b1730';g.fillRect(0,0,1280,60);g.textBaseline='middle';g.textAlign='left';g.font='bold 22px sans-serif';
+ function put(t,col,gap){g.fillStyle=col;g.fillText(t,x,31);x+=g.measureText(t).width+gap;}
+ if(m.msg)put(m.msg,'#ffe08a',26);m.items.forEach(function(i){put(i[0]+(i[1]===''?'':' '+i[1]),i[2]>=0?COL[i[2]]:'#fff',18);});
+ g.textAlign='right';if(m.time!==null){g.font='bold 30px sans-serif';var w=g.measureText(m.time).width+40;g.fillStyle='#0b1730';g.fillRect(1280-w,0,w,60);g.fillStyle='#fff';g.fillText(m.time,1260,31);}
+ g.font='10px sans-serif';g.fillStyle='#567';g.fillText(speed,1277,7);}
 
 // --- network ---
 function send(o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));}
 function hear(d){if(typeof d!=='string')return picture(d);var m=JSON.parse(d),k=m.k;
- if(k==='snd')m.s.forEach(sound);
+ if(k==='snd')together(m.s);
  else if(k==='pong'){rtts.push(now()-m.t);if(rtts.length>40)rtts.shift();}
   else if(k==='hi'){if(build&&build!==m.build)return location.reload();build=m.build;options=m.options;joinUrl=m.joinUrl;buildAtlas(m);}
   else if(k==='room')room(m);else if(k==='left')$('left').textContent=m.n===null?'':m.n;else if(k==='names'){names=m.n;paintNames();}
@@ -162,5 +173,5 @@ function connect(){ws=new WebSocket('ws://'+location.host+'/tv');ws.binaryType='
 connect();
 function pct(a,p){if(!a.length)return 0;var s=a.slice().sort(function(x,y){return x-y;});return Math.round(s[Math.min(s.length-1,Math.floor(s.length*p))]*10)/10;}
 setInterval(function(){send({k:'ping',t:now()});},500);
-setInterval(function(){var s=frames.reduce(function(a,b){return a+b;},0),fps=canvasOn&&s?Math.round(frames.length*10000/s)/10:0,e=check&&!--check&&gl?gl.getError():0;if(e)err='gl '+e;send({k:'stats',fps:fps,p95:pct(frames,.95),rtt:pct(rtts,.5),js:Math.round(work.d/(work.n||1)*100)/100,pm:Math.round(work.m/(work.n||1)*100)/100,heap:window.performance&&performance.memory?Math.round(performance.memory.usedJSHeapSize/1e5)/10:0,up:Math.round((Date.now()-start)/1000),drops:drops,phase:phase,canvas:canvasOn,audio:ac?ac.state:'none',err:err});work={d:0,m:0,n:0};var z=canvasOn?Math.round(fps)+(err?' '+err:''):err;if($('fps').textContent!==z)$('fps').textContent=z;},1000);
+setInterval(function(){var s=frames.reduce(function(a,b){return a+b;},0),fps=canvasOn&&s?Math.round(frames.length*10000/s)/10:0,e=check&&!--check&&gl?gl.getError():0;if(e)err='gl '+e;send({k:'stats',fps:fps,ft:Math.round(work.t*10)/10,fc:work.c,worst:Math.round(work.x),p95:pct(frames,.95),rtt:pct(rtts,.5),js:Math.round(work.d/(work.n||1)*100)/100,pm:Math.round(work.m/(work.n||1)*100)/100,heap:window.performance&&performance.memory?Math.round(performance.memory.usedJSHeapSize/1e5)/10:0,up:Math.round((Date.now()-start)/1000),drops:drops,phase:phase,canvas:canvasOn,audio:ac?ac.state:'none',err:err});work={d:0,m:0,n:0,t:0,c:0,x:0};speed=canvasOn?String(Math.round(fps)):'';var z=err;if($('fps').textContent!==z)$('fps').textContent=z;},1000);
 </script></body></html>
