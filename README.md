@@ -46,7 +46,7 @@ To go straight to a TV next time: `npm start -- "Living Room TV"`
 
 **Together**
 
-- **Christmas Survivors**: four levels with a boss in each. Your weapons fire themselves, so keep moving, collect sugar and pick an upgrade on your phone each time the team levels up. Upgrades come in four families (Frost, Spark, Sweet and Hearth) with bonuses for sticking to one, pairs of weapons fuse, and one player's frost sets up another's lightning or fire.
+- **Christmas Survivors**: five levels with a boss in each. Your weapons fire themselves, so keep moving, collect sugar and pick an upgrade on your phone each time the team levels up. Upgrades come in four families (Frost, Spark, Sweet and Hearth) with bonuses for sticking to one, pairs of weapons fuse, and one player's frost sets up another's lightning or fire.
 - **Save the Tree:** tower defence with 8 towers and 12 waves. One person places towers from their phone while everyone else fights and grabs coins. The builder changes every wave. Save the tree and a harder bonus level opens on a new icy track.
 
 Co-op games give no points; the team plays to beat its own best run. The scoring games can be played one at a time or as a campaign, which plays them all in a row and crowns a champion.

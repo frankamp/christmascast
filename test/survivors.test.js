@@ -35,3 +35,7 @@ test('a cleared room moves on by itself, whatever the players do, and fallen fri
 test('a new level is announced, and the fight waits for it', () => {
   const g = team(2); g.room = 2; g.next(); g.foes = []; g.quota = 0; let seen = null; for (let i = 0; i < 300 && !(seen && !g.trip); i++) { g.step(1 / 30); seen ||= g.banner(); } assert.equal(seen.big, 'TOY FACTORY'); assert.equal(g.banner(), null); assert.equal(g.room, 4);
 });
+test('the bar along the top fills with sugar and comes alive when it is nearly full', async () => {
+  const { Picture } = await import('../picture.js'), { SPR } = await import('../games/base.js'), g = team(2), P = new Picture(SPR), quads = () => { g.clock += 1 / 30; return P.frame(g, g.clock, []).readUInt16LE(20); };
+  quads(); const calm = quads(); g.xp = Math.floor(g.need() * .9); assert(g.meter() > .8 && g.meter() < 1); const near = quads(); assert.equal(near - calm, 3); g.xp = 1e9; assert.equal(g.meter(), 1);
+});
