@@ -13,10 +13,10 @@ const FOE = { ginger: { hp: 2, sp: 98, r: 22, s: 54 }, ghost: { hp: 1.6, sp: 128
 // Every upgrade belongs to a family. Three and six ranks in one family give a bonus, two weapons at level 2 fuse by themselves,
 // and the marks families leave on enemies react with each other no matter which player left them.
 export const FAM = {
-  frost: { n: 'Frost', c: '#6fd3ff', b: ['all your frost hits chill enemies', 'you hit chilled enemies 25% harder'] },
-  spark: { n: 'Spark', c: '#ffe14d', b: ['your hits sometimes arc to another enemy', 'your hits arc twice as often'] },
-  sweet: { n: 'Sweet', c: '#ff8fc7', b: ['collecting sugar heals you', 'one more cane and one more gumdrop'] },
-  hearth: { n: 'Hearth', c: '#ff9a4d', b: ['everything you hit catches fire', 'burning enemies burst when beaten'] },
+  frost: { n: 'Frost', c: '#6fd3ff', b: ['frost hits chill', '+25% against chilled'] },
+  spark: { n: 'Spark', c: '#ffe14d', b: ['hits can arc', 'arcs twice as often'] },
+  sweet: { n: 'Sweet', c: '#ff8fc7', b: ['sugar heals you', '+1 cane, +1 gumdrop'] },
+  hearth: { n: 'Hearth', c: '#ff9a4d', b: ['hits set fires', 'burning enemies burst'] },
 };
 export const UP = {
   snowball: { f: 'frost', n: 'Snowballs', d: ['aimed throws', 'harder', 'two at once', 'harder', 'three, and they pierce'] },
@@ -32,14 +32,14 @@ export const UP = {
   might: { f: 'hearth', n: 'Mulled might', d: ['+12% damage', '+12% damage', '+12% damage'], p: true },
   heart: { f: 'hearth', n: 'Big heart', d: ['+2 health', '+2 health', '+2 health'], p: true },
 };
-const ICON = { snowball: 'snowball', nova: 'flake', chain: 'zap', orbit: 'orb', cane: 'cane', gumdrop: 'gumdrop', ember: 'flame' };
+const ICON = { snowball: 'snowball', nova: 'flake', chain: 'zap', orbit: 'orb', cane: 'cane', gumdrop: 'gumdrop', ember: 'flame', boots: '⛸️', haste: '⏩', magnet: '🧲', might: '💪', heart: '❤️' }; // sprites, or for the plain boosts a character
 export const FUSE = { // each weapon can fuse with two others. pic: what it becomes, on: the weapon that changes its look
   storm: { on: 'snowball', pic: 'stormball', of: ['snowball', 'chain'], n: 'Storm snowballs', d: 'snowballs zap two more enemies' }, blizzard: { on: 'cane', pic: 'icecane', of: ['cane', 'snowball'], n: 'Candy blizzard', d: 'canes throw snowballs as they fly' },
   halo: { on: 'orbit', pic: 'iceball', of: ['nova', 'orbit'], n: 'Frozen halo', d: 'every bauble turns to ice and bursts with frost' }, pops: { on: 'gumdrop', pic: 'icepop', of: ['gumdrop', 'nova'], n: 'Ice pops', d: 'gumdrops burst into ice and freeze a wide area' },
   shock: { on: 'gumdrop', pic: 'shockdrop', of: ['chain', 'gumdrop'], n: 'Shock drops', d: 'gumdrops burst into a star of lightning' }, flame: { on: 'cane', pic: 'firecane', of: ['cane', 'ember'], n: 'Flaming canes', d: 'canes burn and leave a trail of fire' },
   comet: { on: 'orbit', pic: 'cometball', of: ['orbit', 'ember'], n: 'Comet ring', d: 'baubles turn into fireballs that set enemies alight' },
 };
-const GALE = 900, CRASH = .9, FUSE_AT = 2, PICK = 10;
+const PLAIN = ic => /[^a-z]/.test(ic), GALE = 900, CRASH = .9, FUSE_AT = 2, PICK = 10;
 const W_ = { // weapon numbers by level
   snowball: { cd: .5, n: [1, 1, 2, 2, 3], dmg: [1, 1.4, 1.4, 1.8, 2] }, orbit: { n: [2, 3, 3, 4, 5], R: [78, 84, 98, 104, 112], dmg: [.7, .75, 1.1, 1.2, 1.7] },
   chain: { cd: [1.9, 1.8, 1.7, 1.45, 1.3], n: [3, 4, 4, 5, 7], dmg: [1.1, 1.2, 1.7, 1.8, 2.2] }, cane: { cd: [2.2, 2.1, 2, 1.9, 1.7], n: [1, 1, 2, 2, 3], dmg: [1, 1.5, 1.4, 1.9, 2.1] }, nova: { cd: [3.2, 3.1, 3, 2.5, 2.3], R: [105, 130, 138, 145, 180], dmg: [.8, .9, 1.4, 1.5, 2.1] },
@@ -135,13 +135,11 @@ export class ChristmasSurvivors extends Base {
     if (gun.length && !o.slice(0, 3 - fuse.length).some(k => !UP[k].p)) o.unshift(gun[0]); return [...new Set([...fuse, ...o])].slice(0, 3);
   }
   makes(a, k) { return Object.keys(FUSE).find(z => !a.fu[z] && FUSE[z].of.includes(k) && (a.w[k] || 0) === FUSE_AT - 1 && a.w[FUSE[z].of.find(q => q !== k)] >= FUSE_AT); } // the fusion this card completes
-  // The recipe a card is part of, once you own the other half: [icon, level, icon, level, what they make], with this card counted in.
-  recipe(a, k) { const z = this.makes(a, k) || ((a.w[k] || 0) < FUSE_AT && Object.keys(FUSE).find(z => !a.fu[z] && FUSE[z].of.includes(k) && a.w[FUSE[z].of.find(q => q !== k)])); if (!z) return null; const o = FUSE[z].of.find(q => q !== k); return { z, pics: [ICON[k], (a.w[k] || 0) + 1, ICON[o], a.w[o], FUSE[z].pic] }; }
-  // What a card says besides its name: the family, and what taking it leads to.
-  hint(a, k) {
-    const R = this.recipe(a, k); if (R && this.makes(a, k)) return `FUSION! Makes ${FUSE[R.z].n}: ${FUSE[R.z].d}`; const f = UP[k].f, n = a.fam[f] + 1, F = FAM[f];
-    if (n === 3 || n === 6) return `${F.n} bonus: ${F.b[n / 3 - 1]}`; if (R) return `Get both to level ${FUSE_AT} and they become ${FUSE[R.z].n}`;
-    return n < 6 ? `${F.n} ${n} of ${n < 3 ? 3 : 6} to the next bonus` : F.n;
+  // Everything an upgrade card shows. It has to be understood at a glance, so it is pictures and dots, with very few words.
+  card(a, k) {
+    const f = UP[k].f, F = FAM[f], n = a.fam[f] + 1, lv = (a.w[k] || 0) + 1, now = this.makes(a, k), goal = n <= 3 ? 3 : 6;
+    return { n: UP[k].n, ic: ICON[k], lv, max: UP[k].d.length, d: UP[k].d[lv - 1], c: F.c, fam: n > 6 ? null : [F.n, n, goal, n === goal ? F.b[goal / 3 - 1] : ''], now: now ? [FUSE[now].n, FUSE[now].d] : null,
+      fu: Object.keys(FUSE).filter(z => FUSE[z].of.includes(k)).map(z => { const o = FUSE[z].of.find(q => q !== k); return { ic: ICON[o], lv: a.w[o] || 0, to: FUSE[z].pic, n: FUSE[z].n, got: !!a.fu[z], now: z === now }; }).sort((p, q) => q.now - p.now || q.lv - p.lv) };
   }
   best(a, c) { return c.find(k => this.makes(a, k)) || c.find(k => a.w[k] && !UP[k].p) || c.find(k => !UP[k].p) || c[0]; }
   levelUp() {
@@ -273,7 +271,7 @@ export class ChristmasSurvivors extends Base {
   build(a) { return [...Object.keys(a.fu).map(k => FUSE[k].n), ...Object.entries(a.w).map(([k, v]) => `${UP[k].n} ${v}`)].join(', '); }
   pad(id) {
     const c = this.pick?.m.get(id), a = this.P.get(id);
-    if (c) return { type: 'choice', q: this.lv, title: `Level ${this.lv}! Pick one`, opts: c.map(k => `${UP[k].n} ${(a.w[k] || 0) + 1}: ${UP[k].d[a.w[k] || 0]}`), notes: c.map(k => [this.hint(a, k), this.makes(a, k) ? '#ffd24a' : FAM[UP[k].f].c, this.recipe(a, k)?.pics || (ICON[k] ? [ICON[k]] : null)]), sub: `You have: ${this.build(a)}` };
+    if (c) return { type: 'choice', q: this.lv, title: 'Pick one', opts: c.map(k => UP[k].n), cards: c.map(k => this.card(a, k)), have: Object.entries(a.w).map(([k, v]) => ({ ic: ICON[k], lv: v, max: UP[k].d.length, to: Object.keys(a.fu).filter(z => FUSE[z].on === k).map(z => FUSE[z].pic) })).sort((p, q) => (PLAIN(p.ic) - PLAIN(q.ic))) };
     if (this.pick) return { type: 'wait', title: 'Waiting for the others', sub: this.build(a) }; return { type: 'twin', a: 'MOVE', b: 'AIM (or let it auto-fire)' };
   }
   banner() { // the giant level-up screen

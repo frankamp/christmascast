@@ -10,7 +10,12 @@ h1{margin:6px 0;color:#ffe08a;font-size:28px}p{color:#c5d6f2;margin:8px 0}.t{dis
 .g4{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:12px;position:absolute;inset:12px}.g4 div{border-radius:20px}.g4 .on{filter:brightness(1.7)}
 table{width:100%;border-collapse:collapse}td{padding:7px 4px;border-bottom:1px solid #24427d}td+td{text-align:right}#menu{position:absolute;inset:46px 0 0;background:#0b1730f5;z-index:6;padding:20px}#menu button{display:block;width:100%;margin-bottom:12px}.hide{display:none!important}
 canvas{background:#fff;display:block;touch-action:none;margin:0 auto}
-.rec{display:flex;align-items:center;gap:8px;font-size:24px;font-weight:bold;margin-bottom:6px}.rec span{position:relative;display:inline-flex}.rec b{position:absolute;right:-4px;bottom:-4px;background:#0b1730;color:#fff;font-size:13px;line-height:18px;width:18px;border-radius:9px;text-align:center}
+#v:has(.ups){padding:8px}.ups{display:flex;flex-direction:column;gap:8px;min-height:100%}.have{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font-size:22px;color:#ffe08a}.have .pc{border:2px solid transparent;border-radius:10px;padding:2px 4px}.have .gold{border-color:#ffd24a}
+.ic{background:none;display:block;touch-action:none}.dim{filter:grayscale(1);opacity:.4}.em{display:flex;align-items:center;justify-content:center}.pc{display:inline-flex;flex-direction:column;align-items:center}.dots{font-size:10px;line-height:13px;letter-spacing:1px;white-space:nowrap}.dots i{font-style:normal;color:#5d7096;position:static;float:none}.dots i.on{color:#ffd24a}.dots i.new{color:#fff;text-shadow:0 0 6px #fff}
+.cards{display:flex;flex-direction:column;gap:8px;flex:1}.up{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;border:4px solid;text-align:left;padding:8px 12px;flex:1;width:100%;margin:0}.up .m{flex:1;display:flex;flex-direction:column}.up .m b{font-size:21px}.up .m span{font-size:16px;font-weight:normal;opacity:.85}.up .pc .dots{font-size:14px;line-height:18px}
+.fu{display:flex;gap:14px;width:100%}.fu>div{display:flex;align-items:center;gap:5px;font-size:18px}.fu small{font-size:12px;max-width:70px;display:block}.fu .no small{opacity:.5}.fuse{background:#5a4510}.now{display:flex;align-items:center;gap:6px;font-size:22px;width:100%;color:#ffd24a}.now b{font-size:17px}.fam{font-size:13px;width:100%}
+@media(max-height:640px){.ups{gap:5px}.have{gap:2px 8px;font-size:18px}.have .ic,.have .em{width:26px!important;height:26px!important;font-size:18px!important}.have .dots{font-size:8px;line-height:9px}.up{padding:4px 8px;gap:2px 10px;border-width:3px}.up>.pc .ic,.up>.pc .em{width:40px!important;height:40px!important;font-size:28px!important}.up>.pc .dots{font-size:11px;line-height:13px}.up .m b{font-size:17px}.up .m span{font-size:14px}.now .ic:last-of-type{width:40px!important;height:40px!important}.now .ic{width:26px!important;height:26px!important}.fu .ic{width:24px!important;height:24px!important}}
+@media(orientation:landscape){.cards{flex-direction:row}.up{flex-direction:column;flex-wrap:nowrap;align-items:center;text-align:center;justify-content:space-between;flex:1 1 0;min-width:0;padding:6px}.up .m{flex:none}.up .m b{font-size:18px}.up .m span{font-size:14px}.fu{justify-content:center;gap:8px}.fu small{display:none}.now{flex-wrap:wrap;justify-content:center}.now b{width:100%;font-size:15px}.fam{font-size:12px}}
 </style></head><body><div id="top"><span id="me">ChristmasCast</span><span id="sc"></span><button id="mb" class="hide">Menu</button></div><div id="v"></div><div id="menu" class="hide"></div><script src="/sprites.js"></script><script>
 (()=>{ // its own room, so no name here can clash with one in sprites.js
 const $=i=>document.getElementById(i);
@@ -60,9 +65,16 @@ function stick(x,w,label,a,b,flick){let o=null,at=0,far=[0,0],B=el('div','b'),K=
  d.append(B,K,el('div','l',label));requestAnimationFrame(()=>rest(d));return d;}
 function big(x,w,label,color,down,up){const f=el('div','big',label);f.style.background=color;const d=zone(x,w,()=>{f.classList.add('on');buzz(10);down();},null,()=>{f.classList.remove('on');up&&up();});d.append(f);return d;}
 const hold=v=>()=>{V.f=v;input(true);};
-// The pictures on an upgrade card: just the weapon, or the recipe: this one + that one = what they become.
-function recipe(p){const r=el('div','rec'),pic=(k,lv,big)=>{const c=el('canvas'),s=big?56:44;c.width=c.height=128;c.style.cssText=`width:${s}px;height:${s}px;background:none`;const g=c.getContext('2d');g.scale(2,2);PAINT[k](g,COL[slot],slot,0);return el('span','',null,c,lv?el('b','',lv):null);};
- r.append(pic(p[0],p[1]));if(p.length>1)r.append('+',pic(p[2],p[3]),'=',pic(p[4],0,true));return r;}
+// Upgrade cards, made to be read at a glance. Dots are levels, and the star is level 2, where weapons fuse.
+function pic(k,s,dim){if(!PAINT[k]){const e=el('span','em',k);e.style.cssText=`font-size:${s*.7}px;width:${s}px;height:${s}px`;return e;}
+ const c=el('canvas','ic'+(dim?' dim':''));c.width=c.height=128;c.style.width=c.style.height=s+'px';const g=c.getContext('2d');g.scale(2,2);PAINT[k](g,COL[slot],slot,0);return c;}
+const dots=(lv,max,gun,neu)=>el('span','dots',null,...Array.from({length:max},(_,i)=>el('i',(i<lv?'on':'')+(neu&&i===lv-1?' new':''),gun&&i===1?'★':'●')));
+function upCard(q,i){const gun=!!PAINT[q.ic],b=btn('up'+(q.now?' fuse':''),'',()=>act({c:i}));b.style.borderColor=q.now?'#ffd24a':q.c;
+ b.append(el('div','pc',null,pic(q.ic,60),dots(q.lv,q.max,gun,true)),el('div','m',null,el('b','',q.n),el('span','',q.d)));
+ if(q.now)b.append(el('div','now',null,pic(q.fu[0].ic,34),'+',pic(q.ic,34),'=',pic(q.fu[0].to,58),el('b','','FUSES NOW: '+q.now[0])));
+ else if(q.fu.length)b.append(el('div','fu',null,...q.fu.map(f=>el('div',f.got?'got':f.lv?'':'no',null,el('span','pc',null,pic(f.ic,30,!f.lv),dots(Math.min(2,f.lv),2,true)),f.got?'✓':'→',pic(f.to,38,!f.lv),el('small','',f.n)))));
+ if(q.fam){const f=el('div','fam',f3(q.fam));f.style.color=q.c;b.append(f);}return b;}
+const f3=([n,a,b,t])=>t?`${n} bonus: ${t}`:`${n} ${a} of ${b}`;
 function drawPad(){if(!R||R.phase!=='play'||!pad)return;clean();clean=()=>{};padUp=null;V={mx:0,my:0,ax:0,ay:0,f:false};const v=$('v'),p=pad,t=p.type,C=COL[slot];v.className='pad';let k=[];
  if(t==='wait')k=[el('div','mid',null,el('h1','',p.title),el('p','',p.sub||''))];
  if(t==='stick')k=p.b?[stick('0','60%',p.a,'mx','my'),big('60%','40%',p.b,shadeOf(C),hold(true),hold(false))]:[stick('0','100%',p.a,'mx','my')];
@@ -72,8 +84,10 @@ function drawPad(){if(!R||R.phase!=='play'||!pad)return;clean();clean=()=>{};pad
  if(t==='duo')k=[big('0','50%',p.a,'#23823f',()=>act({tap:0})),big('50%','50%',p.b,shadeOf(C),hold(true),hold(false))];
  if(t==='hold')k=[big('0','100%',p.label+(p.sub?'\n'+p.sub:''),shadeOf(C),hold(true),hold(false))];
  if(t==='pads'){const g=el('div','g4');BALL.forEach((c,i)=>{const d=el('div');d.style.background=c;d.onpointerdown=e=>{e.preventDefault();d.classList.add('on');setTimeout(()=>d.classList.remove('on'),150);buzz(10);act({c:i});};g.append(d);});k=[g];}
- if(t==='choice'){v.className='';const T=el('h1','',p.title),l=el('span','',left==null?'':` (${left})`);l.id='lf';T.append(l);
-  k=[T,...p.opts.map((o,i)=>{const n=p.notes&&p.notes[i],b=btn('t','ABCD'[i]+'.  '+o,()=>act({c:i}),n?el('small','',n[0]):null);if(n){b.style.borderColor=n[1];b.lastChild.style.color=n[1];if(n[2])b.prepend(recipe(n[2]));}return b;}),p.sub?el('p','',p.sub):null].filter(Boolean);}
+ if(t==='choice'&&p.cards){v.className='';const l=el('span','',left==null?'':` (${left})`);l.id='lf';const T=el('b','',p.title);T.append(l);
+  k=[el('div','ups',null,el('div','have',null,T,...p.have.map(h=>el('span','pc'+(h.to.length?' gold':''),null,pic(h.to.at(-1)||h.ic,34),dots(h.lv,h.max,!!PAINT[h.ic])))),el('div','cards',null,...p.cards.map(upCard)))];}
+ else if(t==='choice'){v.className='';const T=el('h1','',p.title),l=el('span','',left==null?'':` (${left})`);l.id='lf';T.append(l);
+  k=[T,...p.opts.map((o,i)=>{const n=p.notes&&p.notes[i],b=btn('t','ABCD'[i]+'.  '+o,()=>act({c:i}),n?el('small','',n[0]):null);if(n){b.style.borderColor=n[1];b.lastChild.style.color=n[1];}return b;}),p.sub?el('p','',p.sub):null].filter(Boolean);}
  if(t==='number'){v.className='';let n=8;const h=el('h1','',n),set=x=>{n=Math.max(0,Math.min(p.max,x));h.textContent=n;};h.style.cssText='font-size:80px;text-align:center';const row=el('div','',null,[-5,-1,1,5].map(x=>btn('',(x>0?'+':'')+x,()=>set(n+x))));row.style.cssText='display:flex;justify-content:space-between;margin-bottom:20px';for(const b of row.children)b.style.width='23%';k=[el('h1','',p.title),h,row,btn('go','Lock it in',()=>act({n}))];}
  if(t==='build'){const box=(d,css)=>{d.style.cssText+=css;return d;},tap=(txt,css,o)=>{const d=box(el('div','big',txt),'inset:auto;font-size:26px;'+css);d.onpointerdown=e=>{e.preventDefault();d.classList.add('on');setTimeout(()=>d.classList.remove('on'),120);buzz(10);act(o);};return d;};
   const name=box(el('b',''),'font-size:22px;display:block'),desc=el('div',''),cash=box(el('div',''),'color:#ffd75e;font-weight:bold'),info=box(el('div','',null,name,desc,cash),'position:absolute;top:10px;left:76px;right:76px;height:84px;text-align:center;overflow:hidden');info.append(name,desc,cash);

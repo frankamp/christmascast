@@ -18,7 +18,7 @@ test('frost sets up lightning, and frost with fire makes steam, across players',
 test('two weapons fuse by themselves the moment both are level 2, and the card that does it always comes up', () => {
   for (const [z, F] of Object.entries(FUSE)) for (const k of F.of) {
     const g = team(), a = g.all()[0]; a.w = { snowball: 1 }; for (const q of F.of) a.w[q] = 2; a.w[k] = 1;
-    assert(g.choices(a).some(c => g.makes(a, c))); assert.equal(g.makes(a, k), z); assert.match(g.hint(a, k), /^FUSION/); assert.equal(g.recipe(a, k).pics.at(-1), F.pic);
+    assert(g.choices(a).some(c => g.makes(a, c))); assert.equal(g.makes(a, k), z); const c = g.card(a, k); assert.equal(c.now[0], F.n); assert.equal(c.fu[0].to, F.pic); assert.equal(c.lv, 2); assert(g.card(a, 'heart').fu.length === 0);
     g.gain(a, k); assert(a.fu[z]); assert.equal(a.look[F.on], SPR.indexOf(F.pic)); assert.equal(a.show.length, 1);
     const seen = new Set(); g.foes = []; g.quota = 9; g.sT = 99; for (let i = 0; i < 90; i++) { g.step(1 / 30); for (const o of g.objs()) seen.add(o[1]); } assert(seen.has(SPR.indexOf(F.pic)), 'the new weapon is shown'); assert.equal(a.show.length, 0);
   }
