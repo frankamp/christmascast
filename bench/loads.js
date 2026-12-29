@@ -16,6 +16,11 @@ export async function record(dir, name, { players = 8, secs = 8, seed = 11 } = {
   const { Room } = await load(dir, 'room.js'), { GAMES } = await load(dir, 'games/index.js'), [id, mode] = name.split(':'), meta = GAMES.find(g => g.id === id), N = secs * 30;
   const start = tv => { const room = new Room({ rand: seeded(seed), tv }); for (let i = 0; i < players; i++) room.join('t' + i, 'Player' + i, () => {}); room.intro(meta); room.play(); for (const a of room.game.all()) a.bot = true; if (mode === 'worst') worst(room.game); if (mode === 'full') room.game.meter = () => .97; return room; };
   if (mode === 'trip' || mode === 'level') { let out = null; const ticks = [], room = start(m => out && out.push(m)); trip(room, mode); room.tvJoined(); while (room.game.trip && ticks.length < 300) { out = []; room.step(1 / 30); out.load = room.load; out.objs = room.game.objs().length; ticks.push(out); } return { name, ticks, at: 0, bill: {} }; }
+  if (mode === 'title') { // four people pick upgrades one after another, then the fight goes on, then a cleared room
+    let out = null; const ticks = [], room = start(m => out && out.push(m)), G = room.game, l = G.all().slice(0, 4); for (const a of G.all().slice(4)) room.players.delete(a.id), G.remove?.(a.id); for (const a of l) a.bot = false; for (let i = 0; i < 90; i++) room.step(1 / 30); room.tvJoined();
+    for (let i = 0; i < 390; i++) { out = []; for (const a of l) a.hp = a.max; if (i === 15 || i === 195) { G.xp = 0; G.levelUp(); } const k = i % 180; if (k > 60 && k % 25 === 0) { const w = [...(G.pick?.m.keys() || [])][0]; if (w !== undefined) G.act(w, { c: 0 }); } room.step(1 / 30); out.load = room.load; out.objs = 0; ticks.push(out); }
+    return { name, ticks, at: 0, bill: {} };
+  }
   let size = [], room = start(m => { if (typeof m !== 'string') size[size.length - 1] = m.length; }); for (let i = 0; i < 30 * 900 && room.phase === 'play' && (mode !== 'worst' || i < 30 * 16); i++) { size.push(0); room.step(1 / 30); }
   if (!size.some(Boolean)) return null; // a text game: nothing to draw
   let sum = 0, best = 0, at = 0; for (let i = 0; i < size.length; i++) { sum += size[i] - (size[i - N] || 0); if (i >= N && sum > best) { best = sum; at = i - N + 1; } }

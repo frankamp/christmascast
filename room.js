@@ -98,7 +98,7 @@ export class Room {
   // and no old pictures pile up for a slow screen to work through afterwards.
   got(t) { if (!Number.isFinite(t)) return; this.sees = true; while (this.out.length && this.out[0] * 1000 <= t + 1) this.out.shift(); }
   holding(dt) {
-    if (this.phase === 'play' && this.sees && this.out.length && this.now - this.out[0] > HOLD) { if ((this.held += dt) < 10) return true; this.sees = false; this.out = []; } // gone for good: play on
+    if (this.phase === 'play' && this.sees && this.out.length && this.now - this.out[0] > HOLD) { if ((this.held += dt) < 30) return true; this.sees = false; this.out = []; } // gone for good: play on
     if (this.held) { this.tape?.held.push([Math.round(this.tape.time * 10) / 10, Math.round(this.held * 100) / 100]); this.held = 0; }
     return false;
   }
@@ -132,7 +132,7 @@ export class Room {
   }
   put(cache, key, obj, send) { const s = JSON.stringify(obj); if (cache[key] !== s) { cache[key] = s; send(s); return true; } return false; }
   flush() {
-    const v = this.view(), g = this.phase === 'play' ? this.game : null, ban = g?.banner() ?? null, left = this.t === null ? ban?.t ?? null : Math.max(0, Math.ceil(this.t));
+    const v = this.view(), g = this.phase === 'play' ? this.game : null, ban = g?.banner() ?? null, left = this.t === null ? null : Math.max(0, Math.ceil(this.t));
     this.put(this.cache, 'room', v, this.tv); this.put(this.cache, 'left', { k: 'left', n: left }, this.tv);
     if (g) {
       const names = Array(MAX).fill(''); for (const a of g.all()) names[a.slot] = a.p.name;
@@ -140,10 +140,9 @@ export class Room {
       const panel = g.panel(); this.put(this.cache, 'panel', { k: 'panel', p: panel }, this.tv);
       if (!panel && this.cache.scene !== g.key) { this.cache.scene = g.key; this.pic.clear(this.now); this.tv(JSON.stringify({ k: 'scene', ops: g.scene(), bands: g.bands(), snow: g.snowfall() })); }
       if (!(this.cache.barAt > this.now - .4)) { const t = g.left(); if (this.put(this.cache, 'bar', { k: 'bar', time: t === null ? null : Math.max(0, Math.ceil(t)), msg: g.msg(), items: g.hud() }, this.tv)) { this.cache.barAt = this.now; this.talk += PRICE.text; } }
-      this.put(this.cache, 'ban', { k: 'ban', b: ban }, this.tv);
       if (g.ink) { this.tv(JSON.stringify({ k: 'ink', ...g.ink })); g.ink = null; }
       const e = g.e; g.e = []; this.talk *= .967; // talk: sounds and texts, fading over about a second
-      if (!panel && (!ban || ban.live)) { if (this.tv(this.pic.frame(g, this.now, e)) !== false && this.sees) this.out.push(this.now); } else this.pic.t = this.now; this.load = (this.pic.cost + this.talk) / LIMIT; // under giant text the picture stands still
+      if (!panel) { if (this.tv(this.pic.frame(g, this.now, e, ban)) !== false && this.sees) this.out.push(this.now); } else this.pic.t = this.now; this.load = (this.pic.cost + this.talk) / LIMIT;
       const snd = e.filter(v => v[0] === 'n' || !(this.heard[v[0]] > this.now - .12) && (this.heard[v[0]] = this.now)).map(v => v[0] === 'n' ? v[1] : v[0]); // each kind of sound at most eight times a second
       this.snd.push(...snd); if (this.snd.length && !(this.sndAt > this.now - .1)) { this.tv(JSON.stringify({ k: 'snd', s: [...new Set(this.snd)].sort() })); this.snd = []; this.sndAt = this.now; this.talk += PRICE.sound; } // starting a sound is slow on the TV, so those within a tenth of a second go together and are played as one
     }

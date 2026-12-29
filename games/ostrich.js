@@ -4,13 +4,12 @@ import { Base, W, H, clamp, blank, register, BRISK } from './base.js';
 const S = register('hurdle', 'post', 'ostrich', 'worm', 'cone', 'skis', 'cap', 'form', 'desk', 'gauge', 'mark', 'trophy', 'lolly', 'table', 'chair', 'heart', 'scoop', 'plant', 'flower', 'snowman', 'happy');
 const PLANT = [640, 455], MATE = 640; // the sad plant in the tax office, and how far down the second run the snowman stands
 export const WORMS = 20, RUNS = 3, LICKS = 8, FORMS = 5, KID = "I'm just a kid", NOPE = "I don't like doing taxes";
-const BIG = [10, 7, 5, 4, 3, 2, 1], SMALL = [5, 3, 2, 1], TILT = .2, SLOPE = Math.atan(TILT), EAT = 20, TAX = 35, THROW = 14, LEN = 7600, END = LEN + 150, DOOR = [1130, 500];
-// Power from 0 to 1 and back. The picture reaches the thrower's eyes, and the press comes back, about LAG seconds later.
-export const GREEN = [.72, .9]; const LAG = .13, power = t => { const q = t / 1.3 % 2; return q < 1 ? q : 2 - q; };
+const BIG = [10, 7, 5, 4, 3, 2, 1], SMALL = [5, 3, 2, 1], TILT = .2, SLOPE = Math.atan(TILT), EAT = 20, TAX = 35, LEN = 7600, END = LEN + 150, DOOR = [1130, 500];
+const PUMP = 6; // seconds to wind up your cap before they all go up together
 
 class OstrichDerby extends Base {
   setup() { this.run = 0; this.part = 'race'; this.view = 0; this.holes = []; this.plant = 0; this.wave = 0; this.flowers = []; this.happy = false; this.quit = 0; this.calm = 3.5; } // calm: a moment to celebrate before any worm stirs
-  init() { return { d: 0, v: 0, z: 0, vz: 0, st: 1, puff: false, fin: 0, trip: 0, hop: 0, skill: this.r(.72, .93), x: -80, y: 480, worms: 0, hole: -1, seat: 0, there: false, side: 1, stuck: 0, nod: 0, cool: 0, think: 0, bored: 0, spin: 0, bump: 0, pace: 5, licks: 0, cones: 0, cold: 0, frozen: 0, q: null, forms: 0, wait: 0, note: '', thrown: null, high: 0, time: 99, place: 99, runs: 0, trips: 0, beak: 0, moves: 0, tricks: 0, freezes: 0, kid: 0, audits: 0, loose: false, ran: 0, vx: 0, vy: 0, turn: 0, party: 0, love: 0, hugging: 0, sip: 0, wig: 0, eggs: 0, cheer: 0, hug: 0, five: 0, nose: 0, water: 0, dance: 0 }; }
+  init() { return { d: 0, v: 0, z: 0, vz: 0, st: 1, puff: false, fin: 0, trip: 0, hop: 0, skill: this.r(.72, .93), x: -80, y: 480, worms: 0, hole: -1, seat: 0, there: false, side: 1, stuck: 0, nod: 0, cool: 0, think: 0, bored: 0, spin: 0, bump: 0, pace: 5, licks: 0, cones: 0, cold: 0, frozen: 0, q: null, forms: 0, wait: 0, note: '', thrown: null, hit: 0, high: 0, time: 99, place: 99, runs: 0, trips: 0, beak: 0, moves: 0, tricks: 0, freezes: 0, kid: 0, audits: 0, loose: false, ran: 0, vx: 0, vy: 0, turn: 0, party: 0, love: 0, hugging: 0, sip: 0, wig: 0, eggs: 0, cheer: 0, hug: 0, five: 0, nose: 0, water: 0, dance: 0 }; }
   begin() {
     this.hur = []; for (let x = 900; x < LEN - 300; x += this.r(330, 620)) this.hur.push(Math.round(x)); this.go('race', -3);
     const n = clamp(this.P.size + 2, 5, 12), cols = Math.ceil(n / (n > 8 ? 3 : 2)), rows = Math.ceil(n / cols);
@@ -38,7 +37,7 @@ class OstrichDerby extends Base {
     else if (this.part === 'eat' && a.frozen <= 0) {
       a.nod = .14; a.cold += .13; if (++a.licks >= LICKS) { a.licks = 0; a.cones++; this.ev('g', a); }
       if (a.cold >= 1) { a.frozen = 3; a.licks = 0; a.freezes++; this.ev('x', a); }
-    } else if (this.part === 'grad') { if (a.thrown === null) { this.throw(a, power(Math.max(0, this.t - (a.bot ? 0 : LAG)))); a.cool = .5; } else { this.egg(a, 'dance'); a.wig = .45; a.side = -a.side; this.ev('f', a); } }
+    } else if (this.part === 'grad') { if (a.thrown === null) { if (this.t >= 0) { a.hit += (1 - a.hit) * .055; a.nod = .16; } } else { this.egg(a, 'dance'); a.wig = .45; a.side = -a.side; this.ev('f', a); } }
     else if (this.part === 'prize') { a.cool = .14; if (this.prizes[this.run].who.includes(a.id)) a.nod = .45; else if (this.flowers.length < 40) this.flowers.push({ id: this.nid++, x0: this.r(100, W - 100), x: this.r(330, 950), y: this.r(500, 540), a: this.r(-1, 1), t: 0 }); }
   }
   canHug(a) { return !a.hug && this.t < 3 && a.x < W - 100; }
@@ -136,14 +135,14 @@ class OstrichDerby extends Base {
     for (const a of this.all()) { if (a.loose) this.roam(a, dt); else if (a.wait > 0 && (a.wait -= dt) <= 0) { a.wait = 0; this.ask(a); } else if (a.bot && a.wait <= 0 && a.forms < FORMS && (a.think -= dt) <= 0) this.answer(a, this.rand() < a.skill - .05 ? a.q.right : this.rand() < .35 ? 4 : this.rand() < .4 ? 3 : (a.q.right + 1) % 3); }
     const l = this.all(), people = l.filter(a => !a.bot); if ((people.length ? people : l).every(a => a.loose)) this.quit += dt; // nobody left at a desk: after a while the tax office gives up
     if (this.t < TAX && this.quit < 8 && l.some(a => a.forms < FORMS)) return;
-    this.award(a => a.forms * 100 - (a.forms >= FORMS ? a.done : 0), BIG); this.jot('tax forms', ...this.all().map(a => `${a.p.name} ${a.forms}`)); for (const a of this.all()) { a.thrown = null; a.think = this.r(1.5, 5); a.q = null; a.loose = false; a.side = 1; } this.go('grad', -2);
+    this.award(a => a.forms * 100 - (a.forms >= FORMS ? a.done : 0), BIG); this.jot('tax forms', ...this.all().map(a => `${a.p.name} ${a.forms}`)); for (const a of this.all()) { a.thrown = null; a.hit = 0; a.q = null; a.loose = false; a.side = 1; } this.go('grad', -2);
   }
 
-  // One throw each. In the green it goes nearly out of sight.
-  throw(a, p) { const mid = (GREEN[0] + GREEN[1]) / 2, off = Math.abs(p - mid), good = p >= GREEN[0] && p <= GREEN[1]; a.thrown = this.t; a.hit = p; a.high = good ? 1.2 - off : clamp(.7 - off, .12, .6); this.ev(good ? 'G' : 'f', a); }
+  // Mash to wind up. Every press helps, a little less each time, and then all the caps go up at once.
   grad(dt) {
     if (this.t < 0) return; const l = this.all();
-    for (const a of l) if (a.thrown === null && (this.t > THROW || a.bot && this.t > a.think && (this.rand() < .05 || power(this.t) > GREEN[0] + .04 && power(this.t) < GREEN[1] && this.rand() < a.skill * .4))) this.throw(a, this.t > THROW ? .05 : power(this.t));
+    if (this.t < PUMP) { for (const a of l) if (a.bot && this.rand() < (2.5 + a.skill * 4) * dt) this.tap(a); return; }
+    if (l.some(a => a.thrown === null)) { for (const a of l) if (a.thrown === null) { a.thrown = this.t; a.high = .12 + a.hit * 1.08; a.cool = 1; this.ev(a.hit > .7 ? 'G' : 'f', a); } this.e.push(['N', 640, 420, 420]); }
     for (const a of l) if (a.bot && a.thrown !== null && this.rand() < 1.2 * dt) this.tap(a);
     if (l.every(a => a.thrown !== null && this.t > a.thrown + 4.5)) { this.award(a => a.high, BIG); this.jot('caps', ...l.map(a => `${a.p.name} ${Math.round(a.high * 100)}`)); this.honour(); }
   }
@@ -202,7 +201,7 @@ class OstrichDerby extends Base {
   }
   msg() {
     if (this.part === 'race') return this.t < 0 ? `Ready: ${Math.ceil(-this.t)}...` : 'Jump the candy canes!';
-    return { field: `First to ${WORMS} worms`, panic: 'PANIC! PANIC! PANIC!', ski: 'Down the mountain!', eat: 'Too fast is a brain freeze', tax: this.quit > 3 ? 'The tax office is giving up...' : `Now do your own taxes: ${FORMS} forms`, grad: 'Throw your cap in the green!', prize: 'And the winner is...' }[this.part];
+    return { field: `First to ${WORMS} worms`, panic: 'PANIC! PANIC! PANIC!', ski: 'Down the mountain!', eat: 'Too fast is a brain freeze', tax: this.quit > 3 ? 'The tax office is giving up...' : `Now do your own taxes: ${FORMS} forms`, grad: this.t < PUMP ? 'Mash to wind up your cap!' : 'Hats off!', prize: 'And the winner is...' }[this.part];
   }
   hud() { const k = { field: 'worms', eat: 'cones', tax: 'forms' }[this.part]; return k ? this.all().sort((a, b) => b[k] - a[k]).slice(0, 8).map(a => [a.p.name, a[k], a.slot]) : super.hud(); }
   left() { return this.part === 'eat' ? Math.min(EAT, EAT - this.t) : this.part === 'tax' ? Math.min(TAX, TAX - this.t) : null; }
@@ -211,7 +210,7 @@ class OstrichDerby extends Base {
     if (a.party > 0) return { type: 'button', label: 'CELEBRATE!' };
     if (this.part === 'race' || this.part === 'field') return { type: 'mash', a: 'MOVE', b: a.stuck > 0 ? 'STUCK!' : 'PECK' };
     if (this.part === 'tax') return this.t < 0 ? { type: 'wait', title: 'You have to do your own taxes', sub: 'Sorry.' } : a.forms >= FORMS ? { type: 'stick', a: 'Refund approved! RUN AROUND' } : a.loose ? { type: 'stick', a: 'RUN AROUND', b: 'OK, BACK TO TAXES' } : a.wait > 0 ? { type: 'wait', title: a.note } : { type: 'choice', title: a.q.title, opts: a.q.opts, sub: `Tax form ${a.forms + 1} of ${FORMS}` };
-    if (this.part === 'grad') return { type: 'button', label: a.thrown !== null ? 'DANCE!' : 'THROW!' };
+    if (this.part === 'grad') return { type: 'button', label: a.thrown !== null ? 'DANCE!' : 'WIND UP!' };
     if (this.part === 'prize') return { type: 'button', label: this.prizes[this.run].who.includes(id) ? 'TAKE A BOW' : 'THROW FLOWERS' };
     if (this.part === 'eat' && this.t < 0) return a.nose ? { type: 'wait', title: 'It is on your beak now', sub: 'Ready to eat?' } : { type: 'button', label: 'SNIFF THE CONE' };
     if (this.part === 'panic' && this.canHug(a)) return { type: 'mash', a: 'PANIC!', b: 'HUG HER' }; if (this.part === 'ski' && this.canFive(a)) return { type: 'mash', a: 'SKI!', b: 'HIGH FIVE' };
@@ -291,8 +290,8 @@ class OstrichDerby extends Base {
       if (this.part === 'eat') { const shake = a.frozen > 0 ? Math.sin(this.t * 50) * 4 : 0; o.push([a.id, S.ostrich, x + shake, y, a.nod > 0 ? dir * .4 : 0, dir * s, a.slot, 1, a.cold, 0, true], [3000 + a.id, S.cone, x + dir * s * .62, y - s * .16, 0, s * .54, 0, 0, undefined, Math.floor(a.licks * 6 / LICKS)]); if (a.nose) { const q = dir * (a.nod > 0 ? .4 : 0), px = dir * s * .4, py = -s * .4; o.push([9500 + a.id, S.scoop, x + shake + px * Math.cos(q) - py * Math.sin(q), y + px * Math.sin(q) + py * Math.cos(q), 0, s * .22, 0]); } }
       else if (this.part === 'tax') { const mad = a.wait > 0 && a.note === 'AUDITED!'; o.push([8000 + a.id, S.chair, x - dir * s * .3, y + s * .22, 0, dir * s * .8, 0], ...(a.loose ? [] : [[a.id, S.ostrich, x - dir * s * .1 + (mad ? Math.sin(this.t * 40) * 4 : 0), y - s * .08, !mad ? dir * (.16 + Math.sin(this.t * 5 + a.id) * .06) : 0, dir * s, a.slot, 1]]), [3000 + a.id, S.desk, x + dir * s * .42, y + s * .3, 0, dir * s * .85, 0]); for (let k = 0; k < a.forms; k++) o.push([4000 + a.id * 8 + k, S.form, x + dir * s * .5 + k % 2 * 3, y + s * .04 - k * s * .07, 0, s * .34, 0]); }
       else { // the cap sits on the head until it is thrown, goes up, and comes down again
-        const T = a.thrown === null ? -1 : this.t - a.thrown, up = T < 0 ? 0 : Math.max(0, 1 - (T / 1.5 - 1) ** 2) * a.high * (y + 60), hx = x + dir * s * .25, hy = y - s * .58; const d = a.wig > 0 ? dir * a.side : dir; o.push([a.id, S.ostrich, x, y - (a.wig > 0 ? Math.sin(a.wig / .45 * 3.14) * 22 : 0), a.wig > 0 ? Math.sin(a.wig * 28) * .4 : T >= 0 && T < .3 ? dir * -.25 : 0, d * s, a.slot, 0, undefined, a.wig > 0 ? a.wig * 14 : 0], [7000 + a.id, S.mark, x, y + s * .5 + 20, 0, 1, a.slot, 1], [3000 + a.id, S.cap, hx + (up ? Math.sin(T * 3) * 10 : 0), Math.max(-150, hy - up), up ? dir * T * 7 : dir * -.12, dir * s * .44, 0]);
-        const gx = x - dir * s * .66, p = a.thrown === null ? power(Math.max(0, this.t)) : a.hit; o.push([5000 + a.id, S.gauge, gx, y, 0, s * 1.05, 0], [6000 + a.id, S.mark, gx - dir * s * .16, y + s * 1.05 * (.44 - .88 * p), 0, dir * s * .26, 0]);
+        const T = a.thrown === null ? -1 : this.t - a.thrown, jig = T < 0 ? a.hit * 5 * Math.sin(this.t * 34 + a.id) : 0, up = T < 0 ? 0 : Math.max(0, 1 - (T / 1.5 - 1) ** 2) * a.high * (y + 60), hx = x + dir * s * .25, hy = y - s * .58; const d = a.wig > 0 ? dir * a.side : dir; o.push([a.id, S.ostrich, x, y - (a.wig > 0 ? Math.sin(a.wig / .45 * 3.14) * 22 : 0), a.wig > 0 ? Math.sin(a.wig * 28) * .4 : T >= 0 && T < .3 ? dir * -.25 : a.nod > 0 ? dir * .22 : 0, d * s, a.slot, 0, undefined, a.wig > 0 ? a.wig * 14 : 0], [7000 + a.id, S.mark, x, y + s * .5 + 20, 0, 1, a.slot, 1], [3000 + a.id, S.cap, hx + jig + (up ? Math.sin(T * 3) * 10 : 0), Math.max(-150, hy - up), up ? dir * T * 7 : dir * -.12, dir * s * .44, 0]);
+        const gx = x - dir * s * .66, p = a.hit; o.push([5000 + a.id, S.gauge, gx, y, 0, s * 1.05, 0], [6000 + a.id, S.mark, gx - dir * s * .16, y + s * 1.05 * (.44 - .88 * p), 0, dir * s * .26, 0]);
       } }
     if (this.part === 'tax') for (const [a, , , , s] of seats) if (a.loose) o.push([a.id, S.ostrich, a.x, a.y, 0, a.side * s, a.slot, 1, undefined, Math.hypot(a.vx, a.vy) > 20 ? this.t * 14 : 0]); // off round the room
     return o;

@@ -13,10 +13,7 @@ h1{margin:0;font-size:44px;color:#ffe08a}h2{margin:0 0 10px;font-size:26px;color
 table{border-collapse:collapse;font-size:27px}td{padding:5px 26px 5px 0;font-weight:bold}td.r{text-align:right}
 .opts{display:flex;flex-wrap:wrap;margin-top:26px}.opt{width:580px;margin:0 20px 18px 0;padding:18px 24px;font-size:32px;font-weight:bold;border-radius:12px;background:#24427d}.opt.ok{background:#23823f}.opt.no{opacity:.35}.who{margin-top:14px;font-size:25px;font-weight:bold}.who span{margin-right:24px;display:inline-block}
 #paper{background:#fff;display:block;margin:10px auto 0;border-radius:8px}.hide{display:none!important}
-#ban{position:absolute;left:0;top:60px;width:1280px;height:660px;background:rgba(11,23,48,.86);text-align:center;padding-top:50px}#ban .w{font-size:130px;line-height:170px;height:170px;font-weight:bold;color:#ffd24a;white-space:nowrap;transform-origin:50% 50%;display:flex;justify-content:center}
-#ban.live{background:none;height:330px;top:200px;padding:0}#ban.live .w,#ban.live .p{text-shadow:0 5px 0 #0b1730,0 0 14px #0b1730}#ban.live.high{top:86px;transform:scale(.62);transform-origin:50% 0}#ban.live .c,#ban.live .g{display:none}
-#ban .p{font-size:44px;font-weight:bold}#ban .c{font-size:170px;line-height:190px;font-weight:bold;color:#fff}#ban .c.low{color:#ff5a4f}#ban .g{font-size:26px;font-weight:bold;padding:0 40px}#ban .g span{display:inline-block;margin:4px 14px}
-</style></head><body><div id="stage"><canvas id="c" width="640" height="330"></canvas><canvas id="bar"></canvas><div id="ui"></div><div id="left"></div><div id="ban" class="hide"></div><div id="fps"></div></div>
+</style></head><body><div id="stage"><canvas id="c" width="640" height="330"></canvas><canvas id="bar"></canvas><div id="ui"></div><div id="left"></div><div id="fps"></div></div>
 <script src="/sprites.js"></script><script src="/candidates.js"></script><script>
 // Written for the old Chrome builds inside Chromecasts. Measured there: getting pixels to the screen is the
 // bottleneck, not sprites. So the game is one opaque WebGL canvas at half size with nothing on top of it.
@@ -69,8 +66,9 @@ function paint(A,name,slot,frame){var f=PAINT[name];if(f)f(A,COL[slot%12],slot,f
 // A strip of light, for lightning and rings: a solid middle and soft edges. It is painted with the other sprites on purpose: written into
 // the finished picture byte by byte it showed up on a Mac, but the Chromecast left it out.
 var beam=0;function strip(A){for(var y=0;y<64;y++){var d=Math.abs(y-31.5)/32*9;box(A,'rgba(255,255,255,'+Math.max(Math.min(1,4-d),.4*Math.min(1,9.5-d)).toFixed(3)+')',0,y,64,1);}}
+function letter(A,c,px,x,y,edge,col){A.font='bold '+px+'px sans-serif';A.textAlign='center';A.textBaseline='alphabetic';A.lineJoin='round';A.lineWidth=edge;A.strokeStyle='#0b1730';A.strokeText(c,x,y);A.fillStyle=col;A.fillText(c,x,y);}
 function buildAtlas(m){var A=atlas.getContext('2d');atlas.width=2048;atlas.height=1024;A.clearRect(0,0,2048,1024);
- m.names.forEach(function(name,i){var c=m.cells[i],n=c[0];if(name==='*beam')beam=n;var f=name==='*beam'?strip:name[0]==='#'?function(A){box(A,name,0,0,64,64);}:PAINT[name];if(!f){err='no sprite '+name;return;}
+ m.names.forEach(function(name,i){var c=m.cells[i],n=c[0];if(name==='*beam')beam=n;var f=name==='*beam'?strip:name==='*big'?function(A,C,s,q){letter(A,m.big[q],54,32,51,7,'#ffd24a');}:name==='*small'?function(A,C,s,q){for(var i=0;i<4;i++)if(m.small[q*4+i])letter(A,m.small[q*4+i],26,16+i%2*32,25+(i>>1)*32,4,'#fff');}:name[0]==='#'?function(A){box(A,name,0,0,64,64);}:PAINT[name];if(!f){err='no sprite '+name;return;}
   for(var s=0;s<(c[1]||1);s++)for(var q=0;q<c[2];q++,n++){A.save();A.translate(n%32*64,Math.floor(n/32)*64);A.beginPath();if(name[0]==='#'||name[0]==='*')A.rect(0,0,64,64);else A.rect(1,1,62,62);A.clip();f(A,COL[s%12],s,q);A.restore();}});
  // Shrunken copies of every sprite: this chip is slow at shrinking a big picture on the fly, and small sprites shimmer less too.
  tA=tex(atlas,tA);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_NEAREST);atlas.width=atlas.height=1;paintNames();} // the chip has its own copy now: give back 8 MB
@@ -84,7 +82,7 @@ function setScene(m){heard=0;var g=bg.getContext('2d'),again=m;scene=m;g.setTran
   else if(k==='qr'){var q=new Image();q.onload=function(){if(scene!==again)return;g.fillStyle='#fff';g.fillRect(o[1],o[2],o[3],o[3]);g.drawImage(q,o[1],o[2],o[3],o[3]);tB=tex(bg,tB);};q.src='/qr.svg';}});
  if(gl)tB=tex(bg,tB);snaps=[];off=null;shown=null;check=2;}
 var prev=0,shown=null;
-function draw(ts){requestAnimationFrame(draw);if(!canvasOn||ban&&!ban.live||!gl||!scene||!tA||!snaps.length){prev=0;return;}
+function draw(ts){requestAnimationFrame(draw);if(!canvasOn||!gl||!scene||!tA||!snaps.length){prev=0;return;}
  if(prev){work.t+=ts-prev;work.c++;work.x=Math.max(work.x,ts-prev);frames.push(ts-prev);if(frames.length>150)frames.shift();}prev=ts;var T=now();
  while(snaps.length>1&&snaps[0].t1<ts-off-DELAY)snaps.shift(); // the first message that has not finished playing
  var s=snaps[0],f=s.t1>s.t0?Math.max(0,Math.min(1,(ts-off-DELAY-s.t0)/(s.t1-s.t0))):1,cam=s.c0+(s.c1-s.c0)*f;
@@ -128,7 +126,7 @@ function show(canvas){canvasOn=canvas;$('ui').className=canvas?'hide':phase==='p
 function side(m){return el('div','side',null,[el('h1','','ChristmasCast'),(function(){var i=el('img');i.src='/qr.svg';return i;})(),el('div','url',joinUrl.replace('http://','').replace(/\/$/,''))].concat(m.players.map(function(p){return tint(el('div','chip'+(p.on?'':' off'),p.name+' ',[p.ready?el('i','','✓ ready'):null]),p.slot);})));}
 function table(rows){return el('table','',null,rows.map(function(r){return el('tr','',null,r.c.map(function(c,i){return tint(el('td',i?'r':'',c),i?-1:r.slot);}));}));}
 function campText(c){return 'Campaign: game '+(c.i+1)+' of '+c.n+(c.per>1?', match '+c.match+' of '+c.per:'');}
-function room(m){if(m.phase!==phase){heard=0;if(m.phase==='intro'||m.phase==='final')sound('jingle');if(phase==='play'){panel=null;scene=null;}setBan(null);phase=m.phase;}
+function room(m){if(m.phase!==phase){heard=0;if(m.phase==='intro'||m.phase==='final')sound('jingle');if(phase==='play'){panel=null;scene=null;}phase=m.phase;}
  if(phase==='play'){show(!panel);return;}
  var u=$('ui'),main;u.textContent='';show(false);
  if(phase==='hub')main=el('div','',null,[el('h2','',m.players.length?'Vote on your phone, then lock it in':'Scan the code to join'),el('div','grid',null,options.map(function(o){var v=m.votes[o.id]||0,r=m.rated[o.id];
@@ -150,11 +148,6 @@ function setPanel(p){panel=p;show(!p);if(!p)return;var u=$('ui');
 function who(p){return el('div','who',null,p.who.map(function(w){return tint(el('span',w[2]===-1?'off':'',w[0]+(p.ans!=null||p.paper&&w[2]>=0?(p.paper?w[2]===1:w[2]===p.ans)?' ✓':' ✗':w[2]===-2?' ✓':'')),w[1]);}));}
 function inkIn(m){var c=$('paper');if(!c)return;var g=c.getContext('2d');if(m.clear)g.clearRect(0,0,760,500);g.strokeStyle='#1b2b4b';g.lineWidth=6;g.lineCap='round';g.beginPath();m.s.forEach(function(q){g.moveTo(q[0]*760,q[1]*500);g.lineTo(q[2]*760,q[3]*500);});g.stroke();}
 // Giant text over a paused game. The picture underneath stops redrawing, so this costs nothing while it is up.
-var ban=null;
-function setBan(b){var was=ban;ban=b;if(b&&!b.live)heard=0;var d=$('ban');if(!b){d.className='hide';d.textContent='';return;}d.className=b.live?b.high?'live high':'live':'';
- if(!was||was.id!==b.id){d.textContent='';var w=el('div','w','');d.appendChild(w);d.appendChild(el('div','p',b.sub));d.appendChild(el('div','c',''));d.appendChild(el('div','g',''));grow(w,b,b.live?b.big.length:1);}
- var c=d.querySelector('.c');c.textContent=b.t;c.className='c'+(b.t<=3?' low':'');var g=d.querySelector('.g');g.textContent='';b.who.forEach(function(p){g.appendChild(tint(el('span','',p[0]+(p[2]?': '+p[2]:' is choosing...')),p[1]));});}
-function grow(w,b,n){if(!ban||ban.id!==b.id||!w.parentNode)return;w.textContent=b.big.slice(0,n);w.style.transform='none';var r=document.createRange();r.selectNodeContents(w);var s=r.getBoundingClientRect().width/($('stage').getBoundingClientRect().width/1280),k=Math.min(1.15,1200/Math.max(1,s));w.style.transform='scale('+k+')';if(n<b.big.length)setTimeout(function(){grow(w,b,n+1);},70);}
 // The bar is one picture at the screen's own resolution, painted again only when a word in it changes. As ordinary text it
 // cost 3 ms of every frame on a Chromecast, even when nothing changed. The small number in the corner is the speed.
 var barWas='',speed='';
@@ -173,7 +166,7 @@ function hear(d){if(typeof d!=='string')return picture(d);var m=JSON.parse(d),k=
  else if(k==='pong'){rtts.push(now()-m.t);if(rtts.length>40)rtts.shift();}
   else if(k==='hi'){if(build&&build!==m.build)return location.reload();build=m.build;options=m.options;joinUrl=m.joinUrl;buildAtlas(m);}
   else if(k==='room')room(m);else if(k==='left')$('left').textContent=m.n===null?'':m.n;else if(k==='names'){names=m.n;paintNames();}
-  else if(k==='panel')setPanel(m.p);else if(k==='scene')setScene(m);else if(k==='bar')bar(m);else if(k==='ban')setBan(m.b);else if(k==='ink')inkIn(m);else if(k==='go')location.href=m.url;}
+  else if(k==='panel')setPanel(m.p);else if(k==='scene')setScene(m);else if(k==='bar')bar(m);else if(k==='ink')inkIn(m);else if(k==='go')location.href=m.url;}
 function connect(){ws=new WebSocket('ws://'+location.host+'/tv');ws.binaryType='arraybuffer';
  ws.onmessage=function(e){var T=now();hear(e.data);work.m+=now()-T;};
  ws.onclose=function(){drops++;setTimeout(connect,1000);};}

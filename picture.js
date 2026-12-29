@@ -14,19 +14,24 @@ import vm from 'node:vm';
 import { PRICE, sprite as price } from './budget.js';
 const HOP = .055; // seconds lightning takes from one enemy to the next
 export const HEAD = 32, QUAD = 24, WAVE = 20, ROW = 256, MAXQ = 3000, MAXW = 200;
+// Letters for the giant words, painted into the atlas with the sprites when the page loads. As a layer of text on top of the game the
+// words froze a Chromecast for seconds at a time. As sprites they cost next to nothing, and they can move.
+export const BIGS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!?',.-&:", SMALLS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!?',.-&:()%/+*";
+const WIDE = {}; [[278, "I,.:/ ijl'"], [333, '!-()ft'], [389, 'r*'], [500, 'z'], [556, 'Jacekosvxy0123456789'], [584, '+'], [611, 'FLTZbdghnpqu?'], [667, 'EPSVXY'], [722, 'ABCDHKNRU&'], [778, 'GOQw'], [833, 'M'], [889, 'm%'], [944, 'W']].forEach(([w, l]) => { for (const c of l) WIDE[c] = w / 1000; });
+const plain = s => [...String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '')].map(c => WIDE[c] ? c : '?'), wide = l => l.reduce((n, c) => n + WIDE[c], 0);
 const SOLID = ['#e8412c', '#ffc93c', '#5fd0ff', '#1b2433', '#35c24a', '#fff', '*beam'], RINGS = 90, LIFE = { k: [.26, 24, 26], N: [.38], L: [.26], f: [.09, 20, 20], h: [.22, 50, 20], x: [.6, 50, 150], g: [.26, 40, 60], G: [.45, 60, 130] };
 
 // Where each sprite sits in the TV's atlas: [first cell, one per colour, animation frames]. The TV paints from this same list.
 export function layout(names) {
   const box = vm.createContext({}); for (const f of ['./public/sprites.js', './candidates/sprites.js']) { let src; try { src = fs.readFileSync(new URL(f, import.meta.url), 'utf8'); } catch (e) { if (e.code === 'ENOENT') continue; throw e; } vm.runInContext(src, box); }
-  let at = 0; const cells = [...names, ...SOLID].map(n => { const p = n[0] === '#' || n[0] === '*' ? {} : box.PAINT[n]; if (!p) throw new Error('no sprite called ' + n); const c = [at, p.per || 0, p.frames || 1]; at += (p.per || 1) * c[2]; return c; });
-  if (at > 480) throw new Error('the sprite atlas is full'); return { names: [...names, ...SOLID], cells };
+  let at = 0; const cells = [...names, '*big', '*small', ...SOLID].map(n => { if (n === '*big' || n === '*small') { const c = [at, 0, n === '*big' ? BIGS.length : Math.ceil(SMALLS.length / 4)]; at += c[2]; return c; } const p = n[0] === '#' || n[0] === '*' ? {} : box.PAINT[n]; if (!p) throw new Error('no sprite called ' + n); const c = [at, p.per || 0, p.frames || 1]; at += (p.per || 1) * c[2]; return c; });
+  if (at > 480) throw new Error('the sprite atlas is full'); return { names: [...names, '*big', '*small', ...SOLID], cells, big: BIGS, small: SMALLS };
 }
 
 export class Picture {
   constructor(names, rand = Math.random) {
     this.cells = layout(names).cells; this.rand = rand; this.glow = names.indexOf('glow'); this.orb = names.indexOf('orb');
-    this.beam = this.cells.length - 1; this.white = this.beam - 1; this.green = this.white - 1; this.dark = this.white - 2; this.ice = this.dark - 1; this.gold = this.dark - 2; this.red = this.dark - 3;
+    this.beam = this.cells.length - 1; this.white = this.beam - 1; this.green = this.white - 1; this.dark = this.white - 2; this.ice = this.dark - 1; this.gold = this.dark - 2; this.red = this.dark - 3; this.small = this.red - 1; this.big = this.red - 2; this.title = null;
     this.ab = new ArrayBuffer(HEAD + MAXQ * QUAD + 2 * MAXW * WAVE + ROW); this.dv = new DataView(this.ab); this.i16 = new Int16Array(this.ab); this.u16 = new Uint16Array(this.ab); this.i8 = new Int8Array(this.ab);
     this.bill = {}; this.cost = 0; this.clear(0);
   }
@@ -58,10 +63,27 @@ export class Picture {
     const w = 1280 * v; this.pay('bars', PRICE.bar * 8); this.solid(this.dark, 640, 9, 640, 9, 1280, 18, 0, 1); if (v > 0) this.solid(this.red, w / 2, 8, w / 2, 8, w, 14, 0, 1);
     for (let i = 1; i < stages; i++) { const x = 1280 * i / stages; this.solid(this.white, x, 8, x, 8, 5, 16, 0, 1); }
   }
+  // One line of words around x, never wider than max. Big ones drop in letter by letter and then sway. t0 and t: seconds since they appeared.
+  words(text, x, y, px, big, max, t0, t) {
+    const l = plain(big ? String(text).toUpperCase() : text), size = Math.min(px, max / Math.max(.1, wide(l))), from = this.cells[big ? this.big : this.small][0], q = big ? size * 64 / 54 : size * 32 / 26; let at = x - wide(l) * size / 2;
+    l.forEach((c, i) => {
+      const w = WIDE[c] * size, n = (big ? BIGS : SMALLS).indexOf(c), X = at + w / 2; at += w; if (n < 0) return; this.pay('words', price(q));
+      const go = z => Math.max(0, Math.min(1, big ? (z - i * .045) / .22 : z / .25)), Y = z => big ? y - (1 - go(z)) ** 2 * 110 + Math.sin(z * 5 - i * .5) * size * .035 : y, u = big ? (from + n) % 32 * 64 : (from + (n >> 2)) % 32 * 64 + n % 2 * 32, v = big ? Math.floor((from + n) / 32) * 64 : Math.floor((from + (n >> 2)) / 32) * 64 + (n >> 1) % 2 * 32;
+      this.quad(X, Y(t0), X, Y(t), q, q, 0, 0, u + .5, v + .5, big ? 63 : 31, big ? 63 : 31, go(t0), go(t));
+    });
+  }
+  // The giant words of a game's banner(): over the running fight, or on a dark screen with a countdown and what everyone picked.
+  banner(b, from, to) {
+    if (this.title?.id !== b.id) this.title = { id: b.id, at: from }; const t0 = from - this.title.at, t = to - this.title.at, say = (s, x, y, px, big, max) => this.words(s, x, y, px, big, max, t0, t);
+    if (b.live) { const k = b.high ? .62 : 1, y = b.high ? 84 : 225; say(b.big, 640, y, 140 * k, true, 1200 * k); say(b.sub, 640, y + 106 * k, 48 * (b.high ? .75 : 1), false, 1200); return; }
+    this.pay('words', price(1280) / 2); this.solid(this.dark, 640, 330, 640, 330, 1280, 660, 0, .85); const n = b.who.length, y = n ? 125 : 270; say(b.big, 640, y, 145, true, 1200); say(b.sub, 640, y + 112, 46, false, 1180);
+    if (b.t !== null) this.words(String(b.t), 640, 355, 150, true, 400, 9, 9); const per = n > 6 ? Math.ceil(n / 2) : n, gap = Math.min(300, 1240 / Math.max(1, per));
+    b.who.forEach(([, slot, pick], i) => { const row = Math.floor(i / per), many = row ? n - per : per, x = 640 + (i % per - (many - 1) / 2) * gap, Y = 490 + row * 82; this.quad(x, Y, x, Y, 210, 50, 0, 0, slot * 84, 960, 84, 20, 1, 1); this.words(pick || 'choosing...', x, Y + 34, 27, false, gap - 14, 9, 9); });
+  }
   event(e, t) { if (LIFE[e[0]] && this.fx.length < 40) this.fx.push({ k: e[0], x: e[1], y: e[2], r: e[3], t }); }
   // Everything that changed since the last call, as one message. t is the game clock in seconds.
-  frame(g, t, events) {
-    const t0 = this.t, was = this.was, now = new Map(), own = new Map(), cam = g.cam(), c0 = this.c ?? cam, list = g.objs(); this.n = 0; this.bill = {}; this.cost = 0; for (const e of events) this.event(e, t0);
+  frame(g, t, events, ban = null) {
+    const over = !!ban && !ban.live,  t0 = this.t, was = this.was, now = new Map(), own = new Map(), cam = g.cam(), c0 = this.c ?? cam, list = over ? [] : g.objs(); this.n = 0; this.bill = {}; this.cost = 0; for (const e of events) this.event(e, t0);
     for (const [id, k, x, y, ang, size, slot, name, bar, frame, blue] of list) {
       const key = k * 1e8 + id, a1 = Math.atan2(Math.sin(ang), Math.cos(ang)); let p = was.get(key); if (!p || Math.abs(p[0] - x) + Math.abs(p[1] - y) > 110) p = [x, y, a1]; // too far to slide: it jumped
       const d = a1 - p[2], a0 = a1 - Math.atan2(Math.sin(d), Math.cos(d)), s = Math.abs(size), at = [x, y, a1, p[0], p[1]]; now.set(key, at); own.set(id, at);
@@ -69,15 +91,16 @@ export class Picture {
       if (bar >= 0) { this.pay('bars', PRICE.bar); const q = s * .6, m = -21 + 21 * bar; this.solid(this.dark, p[0], p[1] + q, x, y + q, 46, 10, 0, 1); this.solid(blue ? this.ice : this.green, p[0] + m, p[1] + q, x + m, y + q, 42 * bar, 6, 0, 1); }
       if (name) this.pay('names', PRICE.name); if (name) this.quad(p[0], p[1] - s * .5 - 9, x, y - s * .5 - 9, 168, 40, 0, 0, slot * 84, 960, 84, 20, 1, 1);
     }
-    const boss = g.villain?.() ?? null, full = g.meter?.() ?? null; if (boss) this.villain(...boss); else if (full !== null) this.meter(Math.min(1, full), t0, t);
+    const boss = over ? null : g.villain?.() ?? null, full = over ? null : g.meter?.() ?? null; if (boss) this.villain(...boss); else if (full !== null) this.meter(Math.min(1, full), t0, t);
     for (const [id, n, R, slot, ang, spin, look] of g.orbs()) { const p = own.get(id); if (!p) continue; const back = ang - spin * (t - t0);
       for (let j = 0; j < n; j++) { const h = j * 6.283 / n, put = (k, s, lag, size, o) => this.spr(k, s, 0, p[3] + Math.cos(back + h - lag) * R, p[4] + Math.sin(back + h - lag) * R, p[0] + Math.cos(ang + h - lag) * R, p[1] + Math.sin(ang + h - lag) * R, size, 0, 0, o); put(this.glow, 0, .2, 38, -.4); put(this.glow, 0, 0, 52, -.6); put(look ? look[j % look.length] : this.orb, slot, 0, look ? 44 : 36, 1); } }
-    const rings = [], sparks = []; for (const [x, y, R] of g.rings()) rings.push([x, y, R, R, 0, 0, 0, 0, .4, .4]);
+    const rings = [], sparks = []; for (const [x, y, R] of over ? [] : g.rings()) rings.push([x, y, R, R, 0, 0, 0, 0, .4, .4]);
     this.fx = this.fx.filter(v => { const L = LIFE[v.k], hops = v.k === 'L' ? v.x.length / 2 - 2 : 0, a = Math.max(0, (t0 - v.t) / L[0]), b = Math.min(1, (t - v.t) / L[0]); if (t0 - v.t >= L[0] + hops * HOP) return false;
       if (v.k === 'N') { const R = q => v.r * (.35 + .65 * Math.sqrt(q)); rings.push([v.x, v.y, R(a), R(b), 0, 0, 0, 0, 1 - a, 1 - b]); }
       else if (v.k === 'L') { // lightning leaps: each hop shoots out of the one before it, then fades
         const p = v.x; for (let w = 0; w + 3 < p.length; w += 2) { const s = v.t + w / 2 * HOP, q = Math.min(1, (t - s) / HOP), o = z => Math.max(0, Math.min(1, 1 - (z - s) / L[0])); if (q > 0 && t0 - s < L[0]) this.bolt(p[w], p[w + 1], p[w] + (p[w + 2] - p[w]) * q, p[w + 1] + (p[w + 3] - p[w + 1]) * q, o(t0), o(t)); } }
       else { const R = q => (L[1] + L[2] * q) * .6, z = q => 14 * (1 - q) + 3; sparks.push([v.x, v.y, R(a), R(b), z(a), z(b), Math.cos(v.x), Math.sin(v.x), (1 - a) * .8, (1 - b) * .8]); } return true; });
+    if (over) { rings.length = 0; sparks.length = 0; } if (ban) this.banner(ban, t0, t); else this.title = null;
     if (g.snowfall()) this.pay('snow', PRICE.flake * g.snowfall()); if (g.bands()) this.pay('parallax', PRICE.parallax); this.pay('rings', PRICE.ring * rings.length); this.pay('sparks', PRICE.spark * sparks.length);
     const waves = [...rings.slice(0, RINGS), ...sparks.slice(0, MAXW)], from = HEAD + this.n * QUAD, I = this.i16; let i = from >> 1; const k = z => Math.max(-32767, Math.min(32767, Math.round(z)));
     for (const w of waves) for (let j = 0; j < 10; j++) I[i++] = k(w[j] * (j < 6 ? 16 : 32767));

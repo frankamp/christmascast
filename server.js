@@ -21,6 +21,8 @@ const store = saved.players || {}, ratings = saved.ratings || {}, records = save
 const save = () => { fs.mkdirSync(dir, { recursive: true }); const tmp = new URL('scores.tmp', dir); fs.writeFileSync(tmp, JSON.stringify({ players: store, ratings, records }, null, 1)); fs.renameSync(tmp, scores); };
 
 const ATLAS = layout(SPR), tvs = new Set(); let stats = null;
+// The screen reports once a second. When it goes quiet for longer than three, that is written down, with how long the Chromecast has been on.
+let heard = 0; const gaps = [], alive = () => { const n = Date.now(), s = heard ? (n - heard) / 1000 : 0; heard = n; if (s > 3) { gaps.push({ at: new Date(n - s * 1000).toLocaleTimeString(), s: Math.round(s * 10) / 10, during: room.phase === 'play' ? room.meta.id : room.phase }); if (gaps.length > 50) gaps.shift(); if (room.phase === 'play') room.tape?.silent(s); console.log(`The screen went silent for ${s.toFixed(1)} s (${gaps.at(-1).during}). If this keeps happening, unplug the Chromecast for ten seconds.`); } };
 let skipped = 0; // pictures not sent because the Wi-Fi was still busy with earlier ones
 const toTv = s => { let ok = false; for (const w of tvs) if (w.readyState === 1) { if (w.bufferedAmount < 24576 || typeof s === 'string') { w.send(s); ok = true; } else skipped++; } return ok; };
 const room = new Room({ store, ratings, records, save, tv: toTv, record: process.env.NO_RECORDING ? null : saver(new URL('games/', dir)) }); // see bench/replay.js
@@ -31,7 +33,7 @@ const server = http.createServer(async (req, res) => {
   const page = PAGES[url.pathname];
   if (page) { try { return send(page[1], fs.readFileSync(at(page[0]))); } catch { return url.pathname === '/candidates.js' ? send(page[1], '') : (res.writeHead(404), res.end()); } }
   if (url.pathname === '/qr.svg') return send('image/svg+xml', await QRCode.toString(joinUrl, { type: 'svg', margin: 2 }));
-  if (url.pathname === '/stats') return send('application/json', JSON.stringify({ phase: room.phase, game: room.meta?.id, players: room.on().length, tvs: tvs.size, tv: stats }));
+  if (url.pathname === '/stats') return send('application/json', JSON.stringify({ phase: room.phase, game: room.meta?.id, players: room.on().length, tvs: tvs.size, gaps, tv: stats }));
   if (DEV && url.pathname === '/dev/start') { room.start(url.searchParams.get('id')); if (url.searchParams.has('now')) room.play(); return send('text/plain', 'ok'); }
   if (DEV && url.pathname === '/dev/go') { toTv(JSON.stringify({ k: 'go', url: url.searchParams.get('url') === 'lab' ? '/lab' : '/tv' })); return send('text/plain', 'ok'); }
   if (DEV && url.pathname === '/dev/lab') { toTv(JSON.stringify({ k: 'lab', test: url.searchParams.get('test'), n: Number(url.searchParams.get('n')) || 0 })); return send('text/plain', 'ok'); }
@@ -43,8 +45,8 @@ const num = v => Number.isFinite(+v) ? Math.max(-1, Math.min(1, +v)) : 0, name =
 new WebSocketServer({ server, maxPayload: 8192 }).on('connection', (ws, req) => {
   ws._socket.setNoDelay(true); ws.on('error', () => {});
   if (req.url === '/tv') {
-    tvs.add(ws); console.log('TV connected:', req.socket.remoteAddress); ws.send(JSON.stringify({ k: 'hi', build, joinUrl, options: OPTIONS, ...ATLAS })); room.tvJoined();
-    ws.on('message', d => { try { const m = JSON.parse(d); if (m.k === 'ping') ws.send(JSON.stringify({ k: 'pong', t: m.t })); if (m.k === 'got') room.got(m.t); if (m.k === 'stats') { stats = m; if (room.phase === 'play') room.tape?.seen(m, skipped); skipped = 0; } } catch {} });
+    tvs.add(ws); heard = Date.now(); console.log('TV connected:', req.socket.remoteAddress); ws.send(JSON.stringify({ k: 'hi', build, joinUrl, options: OPTIONS, ...ATLAS })); room.tvJoined();
+    ws.on('message', d => { try { const m = JSON.parse(d); if (m.k === 'ping') ws.send(JSON.stringify({ k: 'pong', t: m.t })); if (m.k === 'got') room.got(m.t); if (m.k === 'stats') { alive(); stats = m; if (room.phase === 'play') room.tape?.seen(m, skipped); skipped = 0; } } catch {} });
     return ws.on('close', () => tvs.delete(ws));
   }
   let p = null; const send = s => { if (ws.readyState === 1) ws.send(s); };

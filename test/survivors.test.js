@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ChristmasSurvivors, UP, FUSE, FAM, ROOMS } from '../games/survivors.js';
@@ -73,3 +74,7 @@ test('the Grump fights in three stages that no amount of damage can skip, with a
   for (let i = 0; i < 20; i++) g.step(1 / 30); assert.match(g.banner().big, /BEAT THE GRUMP/); for (let i = 0; i < 130; i++) g.step(1 / 30); assert(g.won);
 });
 test('the shield never lasts for ever', () => { const [g, f] = lair(1), a = g.all()[0]; g.wound(f, 1e9); a.w = {}; for (let i = 0; i < 26 * 30; i++) { a.hp = a.max; a.w = {}; g.target = () => null; g.step(1 / 30); } assert.equal(f.guard, 0); });
+test('giant words are part of the picture: nothing is laid on top of the game', () => {
+  const g = team(12), P = new Picture(SPR); let t = 0; const n = () => P.frame(g, t += 1 / 30, [], g.banner()).readUInt16LE(20); g.levelUp(); assert.equal(g.banner().who.length, 12); const all = n(); assert(all > 60 && all < 400, String(all)); assert(P.cost < 5000, String(P.cost));
+  P.banner({ id: 'x', live: true, big: 'Ünknown ☃!', sub: 'Zoë was hit', t: null, who: [] }, 0, 1); const tv = fs.readFileSync(new URL('../public/tv.html', import.meta.url), 'utf8'); assert(!tv.includes('setBan'));
+});

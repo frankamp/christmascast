@@ -79,5 +79,5 @@ test('the match stands still while the screen cannot be reached, and goes on by 
   const { room, tv } = party(1, 3); room.intro(GAMES.find(g => g.id === 'survivors')); room.play(); const g = room.game, pics = () => tv.filter(m => typeof m !== 'string').length, run = (s, ack) => { for (let i = 0; i < s * 30; i++) { room.step(DT); if (ack) room.got(room.now * 1000); } };
   run(2, false); assert.ok(g.age > 1.9, 'a screen that never confirms anything does not stop the game');
   run(2, true); const a = g.age; assert.ok(a > 3.9); run(2, false); const b = g.age, n = pics(); assert.ok(b - a < .5, `stands still, went on ${b - a}`); run(1, false); assert.equal(pics(), n, 'no pictures pile up');
-  run(1, true); assert.ok(g.age - b > .9, 'goes on'); run(12, false); assert.ok(g.age - b > 1.5, 'and does not wait for ever'); room.got('x');
+  run(1, true); assert.ok(g.age - b > .9, 'goes on'); run(32, false); assert.ok(g.age - b > 1.5, 'and does not wait for ever'); room.got('x');
 });
