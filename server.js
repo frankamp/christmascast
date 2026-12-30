@@ -2,6 +2,7 @@ import http from 'node:http';
 import os from 'node:os';
 import fs from 'node:fs';
 import readline from 'node:readline';
+import { spawn } from 'node:child_process';
 import { WebSocketServer } from 'ws';
 import QRCode from 'qrcode';
 import { Room, OPTIONS, SPR } from './room.js';
@@ -25,7 +26,14 @@ const ATLAS = layout(SPR), tvs = new Set(); let stats = null;
 let heard = 0; const gaps = [], alive = () => { const n = Date.now(), s = heard ? (n - heard) / 1000 : 0; heard = n; if (s > 3) { gaps.push({ at: new Date(n - s * 1000).toLocaleTimeString(), s: Math.round(s * 10) / 10, during: room.phase === 'play' ? room.meta.id : room.phase }); if (gaps.length > 50) gaps.shift(); if (room.phase === 'play') room.tape?.silent(s); console.log(`The screen went silent for ${s.toFixed(1)} s (${gaps.at(-1).during}). If this keeps happening, unplug the Chromecast for ten seconds.`); } };
 let skipped = 0; // pictures not sent because the Wi-Fi was still busy with earlier ones
 const toTv = s => { let ok = false; for (const w of tvs) if (w.readyState === 1) { if (w.bufferedAmount < 24576 || typeof s === 'string') { w.send(s); ok = true; } else skipped++; } return ok; };
-const room = new Room({ store, ratings, records, save, tv: toTv, record: process.env.NO_RECORDING ? null : saver(new URL('games/', dir)) }); // see bench/replay.js
+const room = new Room({ store, ratings, records, save, tv: toTv, renew: () => { console.log('Pictures were coming through too slowly, so the screen gets a new connection.'); for (const w of tvs) w.terminate(); tvs.clear(); }, record: process.env.NO_RECORDING ? null : saver(new URL('games/', dir)) }); // see bench/replay.js
+
+// Once a second during a match, ask the Chromecast itself if it is there. When the screen freezes, this tells the two causes apart:
+// if the Chromecast is slow to answer too, it is the Wi-Fi; if it answers at once, it is the page or its connection.
+let probe = null; const watch = () => { const to = room.phase === 'play' && [...tvs][0]?._socket?.remoteAddress?.replace('::ffff:', ''); if (!to || to === '::1' || to.startsWith('127.')) { probe?.kill(); probe = null; return; } if (probe) return;
+  const p = probe = spawn('ping', process.platform === 'win32' ? ['-t', to] : [to], { stdio: ['ignore', 'pipe', 'ignore'] }); let was = performance.now(); p.on('error', () => {});
+  p.stdout.on('data', d => { for (const [, ms] of String(d).matchAll(/time[=<] ?([\d.]+)/g)) { const n = performance.now(), late = Math.max(+ms, n - was - 1000); was = n; if (late > 200) room.tape?.ping(late); } }); };
+setInterval(watch, 1000).unref(); process.on('exit', () => probe?.kill());
 
 const PAGES = { '/': ['public/phone.html', 'text/html'], '/tv': ['public/tv.html', 'text/html'], '/sprites.js': ['public/sprites.js', 'text/javascript'], '/candidates.js': ['candidates/sprites.js', 'text/javascript'], '/lab': ['lab/render/index.html', 'text/html'] };
 const server = http.createServer(async (req, res) => {

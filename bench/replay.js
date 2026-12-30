@@ -10,6 +10,9 @@ const t = read(new URL(f, dir)), meta = GAMES.find(g => g.id === t.game); consol
 for (const [at, ...x] of t.diary) console.log(clock(at).padStart(6), x.join(' '));
 const bad = (t.screen || []).filter(s => s[2] > 250 || s[3] > 250); if (t.screen) console.log(bad.length ? `\nHiccups on the screen (over a quarter of a second):` : '\nNo hiccups on the screen.');
 for (const [at, fps, worst, wait, rtt, skipped] of bad) console.log(clock(at).padStart(6), wait > worst + 100 ? `the Wi-Fi went quiet for ${wait} ms` : `the screen itself was stuck for ${worst} ms`, `(${fps} fps, round trip ${rtt} ms, ${skipped} pictures skipped)`);
+const few = (t.screen || []).filter(s => s[6] !== undefined && s[1] > 0 && s[6] < 15); if (few.length) console.log(`Fewer than 15 new pictures a second for ${few.length} seconds, from ${clock(few[0][0])}`);
+if (t.renewed?.length) console.log(`The screen got a new connection at ${t.renewed.map(clock).join(', ')}`);
+if (t.air) console.log(t.air.length ? `The Chromecast itself was slow to answer, so blame the Wi-Fi: ${t.air.slice(0, 20).map(([at, ms]) => `${clock(at)} (${ms} ms)`).join(', ')}` : 'The Chromecast itself always answered quickly.');
 if (t.quiet?.length) console.log(`The screen stopped answering: ${t.quiet.map(([at, s]) => `${clock(at)} for ${s} s`).join(', ')}`);
 if (t.held?.length) console.log(`The match stood still for the Wi-Fi ${t.held.length} times: ${t.held.map(([at, s]) => `${clock(at)} for ${s} s`).join(', ')}`);
 if (t.code !== rules()) console.log('The rules have changed since, so playing it again will drift away from what really happened.');

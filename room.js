@@ -14,8 +14,8 @@ export const OPTIONS = [...GAMES.map(g => ({ id: g.id, name: g.name, how: g.how,
 
 const HOLD = .35;
 export class Room {
-  constructor({ store = {}, ratings = {}, records = {}, save = () => {}, tv = () => {}, rand = Math.random, record = null } = {}) { // record: gets a recording of every match
-    Object.assign(this, { store, ratings, records, save, tv, rand, record }); // store: token -> {name, points, wins, played, campaigns, games}
+  constructor({ store = {}, ratings = {}, records = {}, save = () => {}, tv = () => {}, renew = null, rand = Math.random, record = null } = {}) { // record: gets a recording of every match. renew: gives the screen a new connection
+    Object.assign(this, { store, ratings, records, save, tv, renew, rand, record, pauses: [], away: 0, renewed: -99, patience: 15 }); // store: token -> {name, points, wins, played, campaigns, games}
     this.players = new Map(); this.nextId = 1; this.phase = 'hub'; this.t = null; this.game = null; this.meta = null; this.camp = null; this.result = null; this.cache = {}; this.now = 0; this.last = null; this.pic = new Picture(SPR); this.heard = {}; this.out = []; this.sees = false; this.held = 0; this.snd = []; this.talk = 0; this.load = 0;
   }
   tell(kind, ...args) { this.tape?.note(kind, args); this.game[kind](...args); } // everything that reaches a game from outside goes through here, so that it is recorded
@@ -96,10 +96,18 @@ export class Room {
   // The Wi-Fi in a living room drops out for a second or more now and then. The screen confirms the pictures it gets, and when
   // one stays unconfirmed for HOLD seconds the match stands still until it is back: nobody gets hit by what they cannot see,
   // and no old pictures pile up for a slow screen to work through afterwards.
+  // After a long dropout the connection itself can stay broken: once, pictures came through only once a second for the last twelve
+  // minutes of a match, which crawled along. Six pauses within eight seconds happens at no other time, so then the screen
+  // gets a new connection, and the match waits for it. If that does not help, it tries again less and less often.
+  mend() {
+    this.pauses = this.pauses.filter(t => this.now - t < 8); this.pauses.push(this.now); if (!this.renew || this.pauses.length < 6 || this.now - this.renewed < this.patience) return;
+    this.patience = this.now - this.renewed < 120 ? Math.min(120, this.patience * 2) : 15; this.renewed = this.now; this.pauses = []; this.away = 5; this.tape?.renew(); this.renew();
+  }
   got(t) { if (!Number.isFinite(t)) return; this.sees = true; while (this.out.length && this.out[0] * 1000 <= t + 1) this.out.shift(); }
   holding(dt) {
+    if (this.away > 0) { this.away -= dt; if (this.phase === 'play') return true; }
     if (this.phase === 'play' && this.sees && this.out.length && this.now - this.out[0] > HOLD) { if ((this.held += dt) < 30) return true; this.sees = false; this.out = []; } // gone for good: play on
-    if (this.held) { this.tape?.held.push([Math.round(this.tape.time * 10) / 10, Math.round(this.held * 100) / 100]); this.held = 0; }
+    if (this.held) { this.tape?.held.push([Math.round(this.tape.time * 10) / 10, Math.round(this.held * 100) / 100]); this.held = 0; this.mend(); if (this.away > 0) return true; }
     return false;
   }
   step(dt) {
@@ -153,6 +161,6 @@ export class Room {
       if (g) { this.put(p.cache, 'pad', { k: 'pad', p: a ? g.pad(p.id) : { type: 'wait', title: 'You are in the next match' } }, p.send); this.put(p.cache, 'score', { k: 'score', n: a ? a.score : 0 }, p.send); } else p.cache.pad = null;
     }
   }
-  tvJoined() { this.cache = {}; this.out = []; this.sees = false; const g = this.game; if (g?.strokes) g.ink = { clear: true, s: [...g.strokes] }; } // resend everything on the next tick
+  tvJoined() { this.cache = {}; this.out = []; this.sees = false; this.away = 0; const g = this.game; if (g?.strokes) g.ink = { clear: true, s: [...g.strokes] }; } // resend everything on the next tick
 }
 export { SPR, MAX };

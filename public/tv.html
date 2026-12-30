@@ -100,8 +100,8 @@ function draw(ts){requestAnimationFrame(draw);if(!canvasOn||!gl||!scene||!tA||!s
 requestAnimationFrame(draw);
 // heard: when the last picture arrived. The longest wait in each second goes into the match's recording: a long wait with quick
 // frames means the Wi-Fi stalled, a slow frame means this device did.
-var heard=0,wait=0;
-function picture(b){var at=now();if(heard)wait=Math.max(wait,at-heard);heard=at;var h=new DataView(b),o,t=h.getUint32(8,true);o=now()-t;off=off===null||Math.abs(o-off)>1000?o:o<off?o:off+(o-off)*.01;
+var heard=0,wait=0,pics=0,built=false;
+function picture(b){var at=now();pics++;if(heard)wait=Math.max(wait,at-heard);heard=at;var h=new DataView(b),o,t=h.getUint32(8,true);o=now()-t;off=off===null||Math.abs(o-off)>1000?o:o<off?o:off+(o-off)*.01;
  last=t;
  snaps.push({b:b,t0:h.getUint32(4,true),t1:t,c0:h.getFloat32(12,true),c1:h.getFloat32(16,true),q:h.getUint16(20,true),w:h.getUint16(22,true),p:h.getUint16(24,true)});if(snaps.length>20)snaps.shift();}
 
@@ -164,15 +164,15 @@ function send(o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));}
 function hear(d){if(typeof d!=='string')return picture(d);var m=JSON.parse(d),k=m.k;
  if(k==='snd')together(m.s);
  else if(k==='pong'){rtts.push(now()-m.t);if(rtts.length>40)rtts.shift();}
-  else if(k==='hi'){if(build&&build!==m.build)return location.reload();build=m.build;options=m.options;joinUrl=m.joinUrl;buildAtlas(m);}
+  else if(k==='hi'){if(build&&build!==m.build)return location.reload();build=m.build;rtts=[];options=m.options;joinUrl=m.joinUrl;if(!built)buildAtlas(m);built=true;}
   else if(k==='room')room(m);else if(k==='left')$('left').textContent=m.n===null?'':m.n;else if(k==='names'){names=m.n;paintNames();}
   else if(k==='panel')setPanel(m.p);else if(k==='scene')setScene(m);else if(k==='bar')bar(m);else if(k==='ink')inkIn(m);else if(k==='go')location.href=m.url;}
 function connect(){ws=new WebSocket('ws://'+location.host+'/tv');ws.binaryType='arraybuffer';
  ws.onmessage=function(e){var T=now();hear(e.data);work.m+=now()-T;};
- ws.onclose=function(){drops++;setTimeout(connect,1000);};}
+ var open=false;ws.onopen=function(){open=true;};ws.onclose=function(){drops++;setTimeout(connect,open?100:1000);};}
 connect();
 function pct(a,p){if(!a.length)return 0;var s=a.slice().sort(function(x,y){return x-y;});return Math.round(s[Math.min(s.length-1,Math.floor(s.length*p))]*10)/10;}
 setInterval(function(){send({k:'ping',t:now()});},500);
 setInterval(function(){if(last!==said){said=last;send({k:'got',t:last});}},100); // which picture arrived last: without this the match stands still (room.js)
-setInterval(function(){var s=frames.reduce(function(a,b){return a+b;},0),fps=canvasOn&&s?Math.round(frames.length*10000/s)/10:0,e=check&&!--check&&gl?gl.getError():0;if(e)err='gl '+e;send({k:'stats',fps:fps,ft:Math.round(work.t*10)/10,fc:work.c,worst:Math.round(work.x),wait:Math.round(wait),p95:pct(frames,.95),rtt:pct(rtts,.5),js:Math.round(work.d/(work.n||1)*100)/100,pm:Math.round(work.m/(work.n||1)*100)/100,heap:window.performance&&performance.memory?Math.round(performance.memory.usedJSHeapSize/1e5)/10:0,up:Math.round((Date.now()-start)/1000),drops:drops,phase:phase,canvas:canvasOn,audio:ac?ac.state:'none',err:err});wait=0;work={d:0,m:0,n:0,t:0,c:0,x:0};speed=canvasOn?String(Math.round(fps)):'';var z=err;if($('fps').textContent!==z)$('fps').textContent=z;},1000);
+setInterval(function(){var s=frames.reduce(function(a,b){return a+b;},0),fps=canvasOn&&s?Math.round(frames.length*10000/s)/10:0,e=check&&!--check&&gl?gl.getError():0;if(e)err='gl '+e;send({k:'stats',fps:fps,ft:Math.round(work.t*10)/10,fc:work.c,worst:Math.round(work.x),wait:Math.round(wait),pics:pics,p95:pct(frames,.95),rtt:pct(rtts,.5),js:Math.round(work.d/(work.n||1)*100)/100,pm:Math.round(work.m/(work.n||1)*100)/100,heap:window.performance&&performance.memory?Math.round(performance.memory.usedJSHeapSize/1e5)/10:0,up:Math.round((Date.now()-start)/1000),drops:drops,phase:phase,canvas:canvasOn,audio:ac?ac.state:'none',err:err});var fresh=pics;pics=0;wait=0;work={d:0,m:0,n:0,t:0,c:0,x:0};speed=canvasOn?String(Math.round(Math.min(fps,fresh))):'';var z=err;if($('fps').textContent!==z)$('fps').textContent=z;},1000);
 </script></body></html>

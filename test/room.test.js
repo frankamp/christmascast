@@ -80,3 +80,11 @@ test('the match stands still while the screen cannot be reached, and goes on by 
   run(2, true); const a = g.age; assert.ok(a > 3.9); run(2, false); const b = g.age, n = pics(); assert.ok(b - a < .5, `stands still, went on ${b - a}`); run(1, false); assert.equal(pics(), n, 'no pictures pile up');
   run(1, true); assert.ok(g.age - b > .9, 'goes on'); run(32, false); assert.ok(g.age - b > 1.5, 'and does not wait for ever'); room.got('x');
 });
+test('a connection that stays slow after a dropout is replaced, and a healthy one is left alone', () => {
+  let calls = 0; const room = new Room({ rand: rng(3), tv() {}, renew: () => { calls++; } }); room.join('a', 'A', () => {}); room.intro(GAMES.find(g => g.id === 'tower')); room.play(); const g = room.game;
+  const run = (s, every) => { for (let i = 0; i < s * 30; i++) { room.step(DT); if (i % every === 0) room.got(room.now * 1000); } };
+  run(60, 1); assert.equal(calls, 0); for (let i = 0; i < 6; i++) { run(9, 1); room.step(DT); run(1, 30); } assert.equal(calls, 0, 'a pause now and then is normal');
+  run(12, 32); assert.equal(calls, 1, 'one confirmation a second is not'); room.away = 5; const a = g.age; run(2, 1); assert.equal(g.age, a, 'the match waits for the new connection');
+  room.tvJoined(); run(5, 1); assert.ok(g.age > a + 4.5, 'and goes on'); assert.equal(calls, 1);
+  run(40, 32); assert.ok(calls >= 2 && calls <= 4, `tries again, but not all the time: ${calls}`); room.away = 0; run(8, 1); const b = g.age; run(2, 1); assert.ok(g.age > b);
+});
