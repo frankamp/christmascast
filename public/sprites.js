@@ -91,3 +91,5 @@ sprite('coin', function (A) { dot(A, '#8a5a00', 32, 32, 29); dot(A, '#ffd24a', 3
 sprite('step', function (A) { line(A, '#ffe27a', 9, [22, 14, 42, 32, 22, 50]); });
 function tile(c) { return function (A) { A.fillStyle = c; A.globalAlpha = .35; A.fillRect(3, 3, 58, 58); A.globalAlpha = 1; A.strokeStyle = c; A.lineWidth = 5; A.strokeRect(4, 4, 56, 56); }; }
 sprite('tileok', tile('#5dff8a')); sprite('tilebad', tile('#ff4a4a'));
+sprite('deer', function (A, c) { [16, 23, 38, 44].forEach(function (x) { box(A, '#6b4423', x, 40, 5, 19); }); dot(A, '#8b5a30', 30, 34, 19, 11); box(A, c, 20, 24, 18, 18); poly(A, '#8b5a30', [38, 32, 44, 14, 53, 16, 48, 36]); dot(A, '#8b5a30', 51, 17, 9, 6); dot(A, '#e33', 60, 18, 3.5); dot(A, '#111', 51, 15, 1.7); line(A, '#d9b98a', 2.5, [46, 12, 42, 2]); line(A, '#d9b98a', 2.5, [44, 7, 37, 5]); line(A, '#d9b98a', 2.5, [50, 11, 52, 1]); }, { per: 12 });
+sprite('cloud', function (A) { [[18, 36, 15], [34, 28, 19], [49, 38, 13]].forEach(function (p) { dot(A, '#5b6780', p[0], p[1], p[2]); }); box(A, '#5b6780', 14, 36, 38, 14); poly(A, '#ffd83d', [32, 46, 24, 58, 31, 57, 27, 64, 41, 53, 34, 53, 39, 46]); });

@@ -36,7 +36,9 @@ To go straight to a TV next time: `npm start -- "Living Room TV"`
 | ![Snow Tanks](docs/snow-tanks.png) **Snow Tanks** | ![Ostrich Derby](docs/ostrich-derby.png) **Ostrich Derby** |
 | ![Present Grab](docs/present-grab.png) **Present Grab** | ![Save the Tree](docs/save-the-tree.png) **Save the Tree** (co-op) |
 | ![Christmas Survivors](docs/christmas-survivors.png) **Christmas Survivors** (co-op) | ![Levelling up in Christmas Survivors](docs/upgrade.png) Levelling up |
-| ![Chimney Drop](docs/chimney-drop.png) **Chimney Drop** | |
+| ![Chimney Drop](docs/chimney-drop.png) **Chimney Drop** | ![Reindeer Dash](docs/reindeer-dash.png) **Reindeer Dash** |
+| ![Christmas Quiz](docs/christmas-quiz.png) **Christmas Quiz** | ![Sketchy Santa](docs/sketchy-santa.png) **Sketchy Santa** |
+| ![Great Minds](docs/great-minds.png) **Great Minds** | ![Too Many Drivers](docs/too-many-drivers.png) **Too Many Drivers** (co-op) |
 
 **Everyone for themselves**
 
@@ -44,15 +46,18 @@ To go straight to a TV next time: `npm start -- "Living Room TV"`
 - **Ostrich Derby:** jump the candy canes and hold to sprint, but do not run out of puff. Keep hold of your phone at the finish line.
 - **Present Grab:** collect the most presents in a minute. Gold is worth 3. Run from the Grump, who steals them.
 - **Chimney Drop:** your sleigh flies itself. Tap to drop presents into the chimneys below; narrow ones score more, and the star doubles it.
+- **Reindeer Dash:** tap left, right, left, right as fast as you can. Three heats.
+- **Christmas Quiz:** six questions, answered on your phone. Faster correct answers score more.
+- **Sketchy Santa:** one person draws on their phone while everyone else guesses, one guess each. Needs two or more people.
+- **Great Minds:** two choices, and you score by picking what most people pick. Needs three or more people.
 
 **Together**
 
 - **Christmas Survivors**: five levels with a boss in each. Your weapons fire themselves, so keep moving, collect sugar and pick an upgrade on your phone each time the team levels up. Upgrades come in four families (Frost, Spark, Sweet and Hearth) with bonuses for sticking to one, some pairs of weapons fuse into a new one when both reach level 2, and one player's frost sets up another's lightning or fire.
 - **Save the Tree:** tower defence with 8 towers and 12 waves. One person places towers from their phone while everyone else fights and grabs coins. The builder changes every wave. Save the tree and a harder bonus level opens on a new icy track.
+- **Too Many Drivers:** one sleigh, and everyone steers it at once. Collect presents and dodge the clouds and trees.
 
 Co-op games give no points; the team plays to beat its own best run. The scoring games can be played one at a time or as a campaign, which plays them all in a row and crowns a champion.
-
-More games are being tested.
 
 ## If something goes wrong
 

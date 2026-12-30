@@ -7,7 +7,6 @@ import { Nav, hits } from '../games/nav.js';
 import { Picture, layout, HEAD, QUAD, WAVE } from '../picture.js';
 import { LIMIT, HEAVY } from '../budget.js';
 import { Room, OPTIONS, CAMPAIGNS } from '../room.js';
-const has = id => GAMES.some(g => g.id === id), skip = !has('quiz') && 'needs candidates/';
 const DT = 1 / 30, rng = (s = 11) => () => (s = (s * 16807) % 2147483647) / 2147483647;
 // a person who mashes everything at random
 function poke(room, p, rand) {
@@ -32,7 +31,7 @@ for (const g of GAMES) for (const n of [g.min, 3, 12]) test(`${g.id} with ${n} f
 });
 test('every sprite a published game uses is in public/sprites.js', { skip: GAMES.some(g => g.candidate) && 'checked without candidates/' }, () => { const src = fs.readFileSync(new URL('../public/sprites.js', import.meta.url), 'utf8'); for (const n of SPR) assert(src.includes(`sprite('${n}'`), n); });
 test('pathfinding walks round walls to the goal', () => { const nav = new Nav([[600, 100, 60, 460]]), goal = { x: 900, y: 330 }, f = nav.field([goal]), a = { x: 400, y: 330 }; let i = 0; for (; i < 600 && Math.hypot(a.x - goal.x, a.y - goal.y) > 10; i++) { const [x, y] = nav.toward(f, a, goal); a.x += x * 5; a.y += y * 5; assert(!hits(a.x, a.y, 12, nav.walls)); } assert(i < 600); });
-test('vote: needs a choice, all locked starts it, changing a vote unlocks', { skip }, () => {
+test('vote: needs a choice, all locked starts it, changing a vote unlocks', () => {
   const { room, ps: [a, b] } = party(2, 1);
   room.message(a, { k: 'ready', on: true }); assert.equal(a.ready, false);
   room.message(a, { k: 'vote', id: 'quiz' }); room.message(a, { k: 'ready', on: true }); room.step(DT); assert.equal(room.t, null);
@@ -40,7 +39,7 @@ test('vote: needs a choice, all locked starts it, changing a vote unlocks', { sk
   room.message(b, { k: 'vote', id: 'grab' }); room.message(b, { k: 'ready', on: true });
   for (let i = 0; i < 100; i++) room.step(DT); assert.equal(room.phase, 'intro'); assert.equal(room.meta.id, 'grab');
 });
-test('majority locked starts a countdown so one person cannot hold everyone up', { skip }, () => {
+test('majority locked starts a countdown so one person cannot hold everyone up', () => {
   const { room, ps } = party(3, 1); for (const p of ps.slice(0, 2)) { room.message(p, { k: 'vote', id: 'race' }); room.message(p, { k: 'ready', on: true }); }
   room.step(DT); assert(room.t > 19); for (let i = 0; i < 21 * 30; i++) room.step(DT); assert.equal(room.phase, 'intro');
 });
@@ -48,20 +47,20 @@ test('skip vote needs a majority and awards nothing', () => {
   const { room, ps } = party(3, 1); room.start('tanks'); room.play(); room.message(ps[0], { k: 'switch', v: 'skip' }); room.step(DT); assert.equal(room.phase, 'play');
   room.message(ps[1], { k: 'switch', v: 'skip' }); room.step(DT); assert.equal(room.phase, 'hub'); assert.deepEqual(room.store, {});
 });
-test('drawing needs two people', { skip }, () => { const { room, ps: [a] } = party(1, 1); room.message(a, { k: 'vote', id: 'draw' }); assert.equal(a.vote, null); });
+test('drawing needs two people', () => { const { room, ps: [a] } = party(1, 1); room.message(a, { k: 'vote', id: 'draw' }); assert.equal(a.vote, null); });
 for (const o of OPTIONS.filter(o => o.camp)) test(`${o.id} plays through to the podium`, () => {
   const { room, ps } = party(3, 9), rand = rng(4); let matches = 0; const f = room.finish.bind(room); room.finish = () => { matches++; f(); }; room.start(o.id);
   run(room, ps, () => room.phase === 'final', 9000, rand); assert.equal(matches, (c => c.games * c.per)(CAMPAIGNS.find(c => c.id === o.id)));
   const s = room.standings(); assert.equal(s.length, 3); assert.equal(s.reduce((a, r) => a + r.pts, 0), Object.values(room.store).reduce((a, r) => a + r.points, 0));
   assert(Object.values(room.store).some(r => r.campaigns === 1));
 });
-test('leaving, coming back and joining mid-game', { skip }, () => {
+test('leaving, coming back and joining mid-game', () => {
   const { room, ps: [a] } = party(1, 2); room.start('grab'); room.play(); assert.equal(room.game.P.size, 4);
   const b = room.join('new', 'P0', () => {}); assert.equal(b.name, 'P0 2'); assert.equal(room.game.P.size, 4); assert(room.game.P.has(b.id));
   room.drop(a); room.step(DT); assert.equal(room.join('t0', 'P0', () => {}), a);
   room.drop(b); for (let i = 0; i < 21 * 30; i++) room.step(DT); assert.equal(room.players.size, 1);
 });
-test('everyone leaving resets the room', { skip }, () => { const { room, ps } = party(2, 2); room.start('c5'); ps.forEach(p => room.drop(p)); for (let i = 0; i < 700; i++) room.step(DT); assert.equal(room.phase, 'hub'); assert.equal(room.camp, null); });
+test('everyone leaving resets the room', () => { const { room, ps } = party(2, 2); room.start('c5'); ps.forEach(p => room.drop(p)); for (let i = 0; i < 700; i++) room.step(DT); assert.equal(room.phase, 'hub'); assert.equal(room.camp, null); });
 test('the picture carries where things were and are, and says so in the chip\'s own units', () => {
   const pic = new Picture(SPR), k = SPR.indexOf('elf'), g = { objs: () => o, cam: () => 5, orbs: () => [], rings: () => [[9, 9, 50]], snowfall: () => 0, bands: () => null }; let o = [[1, k, 100, 200, 3.1, 58, 2, 1, .5]];
   pic.frame(g, .1, []); o = [[1, k, 110, 190, -3.1, -58, 2, 1, .5], [2, k, 50, 50, 0, 20, 0]]; const b = pic.frame(g, .2, [['x', 7, 8, 0], ['L', [0, 0, 100, 0]]]), q = (i, j) => b.readInt16LE(HEAD + i * QUAD + j * 2);
