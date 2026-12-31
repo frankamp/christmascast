@@ -20,6 +20,7 @@ class OstrichDerby extends Base {
   // Points by place. Equal results get equal points.
   award(val, table) { const l = this.all(), v = l.map(val); l.forEach((a, i) => { a.score += table[v.filter(x => x > v[i]).length] || 0; }); }
   jump(a) { if (a.z <= 0 && a.trip <= 0 && this.t > 0) { a.vz = 430; a.z = .1; } }
+  add(p) { super.add(p); const a = this.P.get(p.id); if (this.part === 'tax' && !a.q) this.ask(a); if (this.part === 'field' && a.hole < 0) this.move(a, true); } // whoever joins late gets a form or a worm hole too
   act(id, m) { const a = this.P.get(id); if (!a) return; if (this.part === 'tax') { if (Number.isInteger(m.c)) this.answer(a, m.c); } else if (m.tap === 0 || m.tap === 1) this.tap(a, m.tap); }
   // Little secrets along the way. The first time somebody finds one it is worth two points.
   egg(a, k) { if (!a[k]++) { a.eggs++; a.score += 2; this.jot(a.p.name, 'found', k); } }
@@ -48,7 +49,7 @@ class OstrichDerby extends Base {
   band(a, val, slack, most) { return clamp((Math.max(...this.all().map(val)) - val(a) - slack) * .9, 0, most); }
 
   race(dt) {
-    if (this.t < 0) return; const n = this.P.size, late = this.first && this.t > this.first + 9;
+    if (this.t < 0) return; const late = this.first && this.t > this.first + 9;
     for (const a of this.all()) {
       if (a.fin) { this.feed(a, dt); continue; }
       if (a.bot) { const h = this.hur.find(x => x > a.d); if (h && h - a.d < a.v * .3 && a.hop !== h) { a.hop = h; if (this.rand() < a.skill) this.jump(a); } a.in.f = a.puff ? false : a.st > .25 || a.in.f; }
@@ -59,7 +60,7 @@ class OstrichDerby extends Base {
       if (a.d >= LEN || late) { const [x, y] = this.at(a); this.ev(this.order ? 'g' : 'G', a); a.fin = ++this.order; a.time = this.t; a.place = a.fin; this.first ||= this.t; a.d = Math.max(a.d, LEN); a.x = x - (END - this.view); a.y = y; a.z = a.vz = 0; a.party = a.fin === 1 ? 4 : 3; this.move(a, true); }
     }
     this.view = this.first ? Math.min(END, this.view + 430 * dt) : clamp(Math.max(0, ...this.all().map(a => a.d)) - 760, 0, END); if (this.first) this.dig(dt);
-    if (this.order >= n) { this.award(a => -a.fin, BIG); this.go('field', 0); this.view = Math.max(this.view, LEN - 760); }
+    if (this.all().every(a => a.fin)) { this.award(a => -a.fin, BIG); this.go('field', 0); this.view = Math.max(this.view, LEN - 760); }
   }
   fall(a, g, dt) { a.vz -= g * dt; a.z = Math.max(0, a.z + a.vz * dt); if (a.z === 0) a.vz = 0; }
 
@@ -94,14 +95,14 @@ class OstrichDerby extends Base {
   slope(order) { this.run++; order.forEach((a, i) => Object.assign(a, { fin: 0, z: 0, vz: 0, spin: 0, bump: 0, v: 130, pace: this.r(3, 8), x: -90 - i * 8 })); this.go('ski', -1); }
   goal() { return this.run < RUNS ? W + 100 : DOOR[0]; } // skis are long: all of them has to be off the screen
   ski(dt) {
-    if (this.t < 0) return; const n = this.P.size;
+    if (this.t < 0) return;
     for (const a of this.all()) {
       if (a.fin) continue; if (a.bot && this.rand() < a.pace * dt) this.tap(a); if (a.bot && this.rand() < .35 * dt) this.tap(a, 1);
       a.v += (110 - a.v) * .9 * dt; a.x += (a.v + this.band(a, o => o.x, 220, 300)) * dt; a.spin = Math.max(0, a.spin - dt); if (a.z > 0 || a.vz > 0) this.fall(a, 700, dt);
       const b = Math.floor(a.x / 320); if (b > a.bump) { a.bump = b; if (a.z <= 0 && b < (this.run < RUNS ? 4 : 3)) { a.vz = 150 + a.v * .35; a.z = .1; } } // over a bump
       if (a.x > this.goal()) { a.x = this.goal(); a.fin = ++this.order; this.ev(a.fin === 1 ? 'G' : 'g', a); this.first ||= this.t; }
     }
-    if (this.order < n && this.t < 25 && !(this.first && this.t > this.first + 6)) return;
+    if (this.all().some(a => !a.fin) && this.t < 25 && !(this.first && this.t > this.first + 6)) return;
     const far = a => a.fin ? 1e6 - a.fin : a.x, l = this.all().sort((a, b) => far(b) - far(a)); this.award(far, SMALL); l.forEach((a, i) => { a.runs += i; });
     if (this.run < RUNS) return this.slope(l); for (const a of l) Object.assign(a, { z: 0, spin: 0, think: this.r(2.6, 4.2) }); this.go('eat', -3.5);
   }

@@ -128,6 +128,10 @@ export class Room {
     if (this.tape && this.game !== this.taped) { this.record(this.tape.end(this.taped)); this.tape = this.taped = null; } // over, or everyone moved on
     this.flush();
   }
+  broke(e) { // a mistake in one game must not end the evening: write it down, leave that match and go on
+    console.error(`${this.meta?.id || this.phase} broke, so everyone moves on:`, e); const t = this.tape, g = this.taped; this.tape = this.taped = null; try { if (t) this.record(t.end(g)); } catch {}
+    if (this.game) { this.game = null; this.advance(true); } else this.hub();
+  }
   board() { return Object.values(this.store).sort((a, b) => b.points - a.points).slice(0, 12).map(s => ({ name: s.name, points: s.points, wins: s.wins, campaigns: s.campaigns })); }
   rated() { return Object.fromEntries(Object.entries(this.ratings).map(([id, r]) => { const v = Object.values(r); return [id, [v.filter(x => x > 0).length, v.filter(x => x < 0).length]]; })); }
   champs() { const o = {}; for (const g of GAMES) { let b = null; for (const s of Object.values(this.store)) { const q = s.games[g.id]; if (q && q.points && (!b || q.points > b[1])) b = [s.name, q.points]; } if (b) o[g.id] = b[0]; } return o; }

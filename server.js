@@ -64,12 +64,12 @@ new WebSocketServer({ server, maxPayload: 8192 }).on('connection', (ws, req) => 
     if (m.k === 'join' && !p) { const token = String(m.token || '').slice(0, 64); if (!token) return; const old = [...room.players.values()].find(q => q.token === token)?.ws;
       p = room.join(token, name(m.name), send); if (!p) return send('{"k":"full"}'); if (old && old !== ws) old.close(4000, 'replaced'); p.ws = ws; return send(JSON.stringify({ k: 'joined', slot: p.slot })); }
     if (!p || p.ws !== ws) return;
-    if (m.k === 'in') { const v = m.v || {}; room.message(p, { k: 'in', v: { mx: num(v.mx), my: num(v.my), ax: num(v.ax), ay: num(v.ay), f: !!v.f } }); } else room.message(p, m);
+    try { if (m.k === 'in') { const v = m.v || {}; room.message(p, { k: 'in', v: { mx: num(v.mx), my: num(v.my), ax: num(v.ax), ay: num(v.ay), f: !!v.f } }); } else room.message(p, m); } catch (e) { room.broke(e); }
   });
   ws.on('close', () => { if (p && p.ws === ws) { p.ws = null; room.drop(p); } });
 });
 // A plain setInterval drifts to 29.7 a second, which the TV shows as an extra stumble every few seconds.
-let last = performance.now(), due = last; (function tick() { const n = performance.now(); room.step(Math.min(.1, (n - last) / 1000)); last = n; due = Math.max(due + 1000 / 30, n - 100); setTimeout(tick, Math.max(0, due - performance.now())); })();
+let last = performance.now(), due = last; (function tick() { const n = performance.now(); try { room.step(Math.min(.1, (n - last) / 1000)); } catch (e) { room.broke(e); } last = n; due = Math.max(due + 1000 / 30, n - 100); setTimeout(tick, Math.max(0, due - performance.now())); })();
 
 async function tvMenu() {
   const want = process.env.CAST || process.argv.slice(2).filter(a => a !== '--cast').join(' '), go = d => cast(d, joinUrl + 'tv').catch(e => console.log('That did not work:', e.message));
